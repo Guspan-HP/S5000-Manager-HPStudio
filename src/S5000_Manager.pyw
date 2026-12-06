@@ -818,6 +818,7 @@ _PHRASES = [
      "Repairing USB detection (remove failed device + scan for hardware changes)…"),
     ("Quitado: {0}", "Removed: {0}"),
     ("Cargando '{0}' en la memoria del Akai...", "Loading '{0}' into the Akai memory..."),
+    ("  Cargado en la memoria del Akai en {0} s", "  Loaded into the Akai memory in {0} s"),
     ("  '{0}' cargado: +{1} sample(s), +{2} programa(s) en RAM", "  '{0}' loaded: +{1} sample(s), +{2} program(s) in RAM"),
     ("Error cargando '{0}': {1}", "Error loading '{0}': {1}"),
     ("No se pudo cargar '{0}' en la memoria del Akai:\n{1}", "Could not load '{0}' into the Akai memory:\n{1}"),
@@ -1338,6 +1339,7 @@ _EXACT_FR = {
 }
 
 _PHRASES_FR = [
+    ('  Cargado en la memoria del Akai en {0} s', "  Chargé dans la mémoire de l'Akai en {0} s"),
     ('Listo. Asegurate de tener cerrado S56K Editor o ak.Sys antes de pulsar Conectar.', "Prêt. Vérifiez que S56K Editor ou ak.Sys est fermé avant d'appuyer sur Connecter."),
     ('Puerto USB del Akai S5000 liberado.', "Port USB de l'Akai S5000 libéré."),
     ('Handshake ak.Sys completado (03 14 / 04 03 / 00 01 00).', 'Poignée de main ak.Sys terminée (03 14 / 04 03 / 00 01 00).'),
@@ -2317,7 +2319,7 @@ def usb_repair_windows():
 #  AUTORIA / AYUDA
 # ---------------------------------------------------------------------
 APP_VERSION = "v27"
-APP_BUILD = "1.27.2"   # lo actualiza build.py en cada compilacion del instalador
+APP_BUILD = "1.27.3"   # lo actualiza build.py en cada compilacion del instalador
 APP_AUTHOR = "Guspan"
 APP_STUDIO = "Habitaculo Perfecto Studios"
 APP_CONTACT = "Gustavo@com-3.es"
@@ -3878,6 +3880,7 @@ class AkaiS5000USB:
         t0 = time.time()
         idx = self.load_disk_file_to_ram(filename, is_program=is_prog, size=size)
         t_load = time.time() - t0
+        self._log(f"  Cargado en la memoria del Akai en {t_load:.0f} s")
         keep = False
         try:
             if confirm is not None:
@@ -8396,6 +8399,7 @@ class RemotePanel(tk.Frame):
         self._cmdq = queue.Queue()
         self._held = set()
         self._click_key = None
+        self._redraw_key = None    # tecla de modo a pulsar al volver a la pestaña (memoria cambiada por USB)
         threading.Thread(target=self._cmd_loop, daemon=True).start()
         self._thr = threading.Thread(target=self._poll_loop, daemon=True)
         self._thr.start()
@@ -8984,7 +8988,19 @@ class RemotePanel(tk.Frame):
         self._active = bool(on)
         if on:
             self.cv.focus_set()
+            if self._redraw_key and getattr(self.app, "connected", False):
+                self.tap(self._redraw_key)
+            self._redraw_key = None
             self._kick.set()
+
+    def request_redraw(self, key="SAMPLE"):
+        """El sampler no redibuja su pantalla cuando su memoria cambia por USB (sigue mostrando
+        el sample anterior o un nombre vacio). Pulsar la tecla de modo le obliga a refrescarla."""
+        if self._active and getattr(self.app, "connected", False):
+            self.tap(key)
+            self._redraw_key = None
+        else:
+            self._redraw_key = key
 
     def _show(self, pix, ctrl):
         g = lcd_geometry(len(pix))
@@ -10525,10 +10541,55 @@ class S5000ManagerApp(tk.Tk):
         self.show_tab(getattr(self, "_tab", None) or "sampler")
         self.log("Listo. Asegurate de tener cerrado S56K Editor o ak.Sys antes de pulsar Conectar.")
 
+    _BLINK_MARK = "puede tardar más de un minuto"
+
     def log(self, msg: str):
         self.akai.trace_line("##", str(msg).replace("\n", " | "))
-        self.txt_log.insert(tk.END, f"> {tr(msg)}\n")
+        if str(msg).startswith("  Cargado en la memoria del Akai en"):
+            self._blink_stop()
+        if self._BLINK_MARK in str(msg):
+            # aviso importante: la linea parpadea hasta que termine la carga
+            self.txt_log.insert(tk.END, f"> {tr(msg)}", ("blink",))
+            self.txt_log.insert(tk.END, "\n")
+            self._blink_start()
+        else:
+            self.txt_log.insert(tk.END, f"> {tr(msg)}\n")
         self.txt_log.see(tk.END)
+
+    def _blink_start(self):
+        self._blink_until = time.time() + 600
+        if getattr(self, "_blink_job", None) is None:
+            self._blink_on = False
+            self._blink_tick()
+
+    def _blink_tick(self):
+        if time.time() > getattr(self, "_blink_until", 0):
+            self._blink_stop()
+            return
+        self._blink_on = not self._blink_on
+        if self._blink_on:
+            self.txt_log.tag_config("blink", background="#d29922", foreground="#000000",
+                                    font=("Consolas", 9, "bold"))
+        else:
+            self.txt_log.tag_config("blink", background="#0d1117", foreground="#f0b429",
+                                    font=("Consolas", 9, "bold"))
+        self._blink_job = self.after(500, self._blink_tick)
+
+    def _blink_stop(self):
+        """Deja de parpadear; la linea queda resaltada en ambar para que se siga leyendo."""
+        job = getattr(self, "_blink_job", None)
+        if job is not None:
+            try:
+                self.after_cancel(job)
+            except Exception:
+                pass
+        self._blink_job = None
+        self._blink_until = 0
+        try:
+            self.txt_log.tag_config("blink", background="#0d1117", foreground="#d29922",
+                                    font=("Consolas", 9))
+        except Exception:
+            pass
 
     @staticmethod
     def _in_main_thread() -> bool:
@@ -10804,6 +10865,7 @@ class S5000ManagerApp(tk.Tk):
         return True
 
     def _bg_end(self):
+        self._blink_stop()
         self._bg_busy = False
         self._job = None
         self._progress_state = None
@@ -10911,15 +10973,18 @@ class S5000ManagerApp(tk.Tk):
             return self.akai.download_from_disk_or_ram(name, is_ram=is_ram, ram_index=ram_idx, confirm=confirm)
 
         def done(data):
+            self._blink_stop()
             self.log(f"  Descargado en {time.time() - t0:.1f} s ({len(data) / 1024 / max(0.01, time.time() - t0):.0f} KB/s)")
             self._cache_put(key, data)
             self._play_preview_bytes(name, data)
 
         def fail(ex):
+            self._blink_stop()
             if isinstance(ex, PreviewCancelled):
                 if ex.kept:
                     self.log(f"'{name}' se queda en la memoria del Akai: escúchalo en el sampler "
                              f"(teclado MIDI o Enter/Play en la pestaña SAMPLER).")
+                    self._remote.request_redraw("SAMPLE")
                     self.show_tab("sampler")
                 else:
                     self.log(f"Preescucha de '{name}' cancelada.")
@@ -10953,6 +11018,7 @@ class S5000ManagerApp(tk.Tk):
 
     def _ask_big_preview(self, name, mb, t_load, t_xfer):
         """Aviso antes de transferir un sample grande: tiempo estimado, consejo y elegir."""
+        self._blink_stop()
         msg = (tr("'{0}' es un sample grande (≈ {1} MB): el Akai ha tardado {2} en cargarlo en su memoria.")
                .format(name, f"{mb:.0f}" if mb >= 10 else f"{mb:.1f}", self._fmt_secs(t_load))
                + "\n\n" + tr("Transferirlo al PC para escucharlo llevará unos {0} (el USB de la tarjeta va a unos 300 KB/s).")
@@ -12350,6 +12416,10 @@ class S5000ManagerApp(tk.Tk):
                 messagebox.showerror("Error al cargar", f"No se pudo cargar '{name}' en la memoria del Akai:\n{ex}")
                 break
         self.job_end()
+        if ns or np_:
+            first = files[0].lower()
+            self._remote.request_redraw("MULTI" if first.endswith(".akm") else
+                                        "PROGRAM" if first.endswith(".akp") else "SAMPLE")
         self.log(f"Carga terminada: {ns} sample(s) y {np_} programa(s) nuevos en la memoria del Akai. "
                  f"Puedes tocarlos con el teclado MIDI o verlos en 🧠 Ver RAM.")
         self._cache_clear()

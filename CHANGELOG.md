@@ -1,5 +1,9 @@
 # Cambios de S5000 Manager
 
+## 1.27.3 — 2026-12-06
+- La línea «Cargando en RAM… puede tardar más de un minuto» parpadea en la consola mientras el Akai carga el sample
+- Tras «Dejarlo en el sampler» o «Cargar en memoria», la pantalla del sampler se refresca sola (se pulsa la tecla de modo), sin tener que pulsar Sampler a mano
+
 ## 1.27.2 — 2026-12-06
 - Preescucha de samples grandes desde el disco del Akai: si la transferencia al PC va a durar más de 10 s, se avisa con el tamaño y el tiempo estimados y se puede transferir y escuchar, dejarlo cargado en el sampler para escucharlo allí, o cancelar.
 
