@@ -1,5 +1,9 @@
 # Cambios de S5000 Manager
 
+## 1.27.1 — 2026-12-06
+- Previsualizar samples muy grandes (p. ej. 53 MB) desde el disco del Akai: se espera a que el S5000 termine de cargarlos en RAM (antes se cortaba a los 15 s y la conexión USB quedaba descolocada durante un rato).
+- Si el sampler sigue ocupado con una orden larga, la siguiente orden espera a que termine; las respuestas atrasadas se descartan en vez de confundirse con otras (también en la pantalla remota).
+
 ## 1.27.0 — 2026-12-06
 Primera versión de distribución con instalador (numeración 1.27.x: primera versión pública, basada en la v27 de desarrollo). Incluye:
 - Pestañas SAMPLER (pantalla remota del S5000 con F1–F16, teclas de modo, rueda, texto directo con el teclado del PC, ratón sobre la pantalla) y ARCHIVOS (gestor PC ↔ Akai).

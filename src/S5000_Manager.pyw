@@ -765,6 +765,9 @@ _PHRASES = [
     ("'{0}' -> handle en RAM {1}", "'{0}' -> RAM handle {1}"),
     ("  ⚠ '{0}' está VACÍO en la RAM del sampler (0 muestras): no hay audio que reproducir. Suele pasar al enviar un WAV que no es de 16 bits; bórralo de la RAM y vuelve a enviarlo.", "  ⚠ '{0}' is EMPTY in the sampler RAM (0 samples): there is no audio to play. This usually happens when sending a WAV that is not 16-bit; delete it from RAM and send it again."),
     ("Cargando en RAM (10 2A)...", "Loading into RAM (10 2A)..."),
+    ("Cargando en RAM (10 2A)... (un sample muy grande puede tardar más de un minuto)", "Loading into RAM (10 2A)... (a very large sample can take over a minute)"),
+    ("Esperando a que el Akai termine la orden anterior (hasta {0} s)…", "Waiting for the Akai to finish the previous command (up to {0} s)…"),
+    ("Archivo grande ({0} MB): el Akai tardará en cargarlo (hasta {1} s)…", "Large file ({0} MB): the Akai will take a while to load it (up to {1} s)…"),
     ("Aviso: no se pudo borrar '{0}' de RAM: {1}", "Warning: could not delete '{0}' from RAM: {1}"),
     ("No se pudo obtener handle por nombre ({0}); uso indice {1}", "Could not get handle by name ({0}); using index {1}"),
     ("Explorador Independiente PC <-> Akai S5000 (USB)", "Standalone Explorer PC <-> Akai S5000 (USB)"),
@@ -1524,6 +1527,9 @@ _PHRASES_FR = [
     ("'{0}' -> handle en RAM {1}", "'{0}' -> handle RAM {1}"),
     ("  ⚠ '{0}' está VACÍO en la RAM del sampler (0 muestras): no hay audio que reproducir. Suele pasar al enviar un WAV que no es de 16 bits; bórralo de la RAM y vuelve a enviarlo.", "  ⚠ '{0}' est VIDE dans la RAM du sampler (0 échantillon) : il n'y a pas d'audio à jouer. Cela arrive en général en envoyant un WAV qui n'est pas en 16 bits ; supprimez-le de la RAM et renvoyez-le."),
     ('Cargando en RAM (10 2A)...', 'Chargement en RAM (10 2A)...'),
+    ('Cargando en RAM (10 2A)... (un sample muy grande puede tardar más de un minuto)', 'Chargement en RAM (10 2A)... (un très gros sample peut prendre plus d\'une minute)'),
+    ('Esperando a que el Akai termine la orden anterior (hasta {0} s)…', 'Attente de la fin de la commande précédente de l\'Akai (jusqu\'à {0} s)…'),
+    ('Archivo grande ({0} MB): el Akai tardará en cargarlo (hasta {1} s)…', 'Gros fichier ({0} Mo) : l\'Akai mettra du temps à le charger (jusqu\'à {1} s)…'),
     ("Aviso: no se pudo borrar '{0}' de RAM: {1}", "Attention : impossible de supprimer '{0}' de la RAM : {1}"),
     ('No se pudo obtener handle por nombre ({0}); uso indice {1}', "Impossible d'obtenir le handle par le nom ({0}) ; utilisation de l'index {1}"),
     ('Explorador Independiente PC <-> Akai S5000 (USB)', 'Explorateur autonome PC <-> Akai S5000 (USB)'),
@@ -2255,7 +2261,7 @@ def usb_repair_windows():
 #  AUTORIA / AYUDA
 # ---------------------------------------------------------------------
 APP_VERSION = "v27"
-APP_BUILD = "1.27.0"   # lo actualiza build.py en cada compilacion del instalador
+APP_BUILD = "1.27.1"   # lo actualiza build.py en cada compilacion del instalador
 APP_AUTHOR = "Guspan"
 APP_STUDIO = "Habitaculo Perfecto Studios"
 APP_CONTACT = "Gustavo@com-3.es"
@@ -3254,6 +3260,24 @@ class AkaiS5000USB:
     def sysex_cmd(self, section: int, item: int, payload: bytes = b"", expect_reply: bool = True, timeout_ms: int = 3500):
         if section == 0x10 and item == 0x01:
             raise RuntimeError("Comando 10 01 bloqueado por seguridad (reinicia OS 2.14).")
+        # Si una orden larga (p. ej. cargar un sample enorme en RAM) se quedo sin respuesta, el sampler sigue
+        # ocupado y no contesta a nada hasta terminarla: se espera a su respuesta atrasada antes de seguir.
+        late = getattr(self, "_late_reply", None)
+        if late:
+            self._late_reply = None
+            (lsec, litm), deadline = late
+            wait_ms = int(max(0.0, deadline - time.time()) * 1000)
+            if wait_ms > 0:
+                self.trace_line("##", f"Esperando a que el sampler termine {lsec:02X} {litm:02X} (hasta {wait_ms // 1000} s)…")
+                self._log(f"  Esperando a que el Akai termine la orden anterior (hasta {wait_ms // 1000} s)…")
+                t_end = time.time() + wait_ms / 1000
+                while time.time() < t_end:
+                    r = self.read_sysex_reply(timeout_ms=int(max(500, (t_end - time.time()) * 1000)))
+                    if r is None:
+                        break
+                    if (r[1], r[2]) == (lsec, litm):
+                        self.trace_line("<-", f"Respuesta atrasada de {lsec:02X} {litm:02X} recibida")
+                        break
         self.drain_in(timeout=30)
         # Ritmo minimo entre ordenes: el S5000 (sobre todo abriendo .iso del SCSI2SD) no agradece rafagas
         gap = time.time() - self._last_cmd_t
@@ -3268,11 +3292,24 @@ class AkaiS5000USB:
         self.send_sysex(section, item, payload)
         if not expect_reply:
             return None
-        rep = self.read_sysex_reply(timeout_ms=timeout_ms)
+        t_end = time.time() + timeout_ms / 1000
+        while True:
+            rep = self.read_sysex_reply(timeout_ms=int(max(300, (t_end - time.time()) * 1000)))
+            # una respuesta atrasada de otra orden no es la nuestra: se descarta y se sigue esperando
+            if rep is not None and (rep[1], rep[2]) != (section, item) and rep[1] in range(0x00, 0x80):
+                self.trace_line("##", f"Respuesta atrasada de {rep[1]:02X} {rep[2]:02X} descartada")
+                if time.time() < t_end:
+                    continue
+                rep = None
+            break
         if rep is None:
             self.trace_line("!!", f"SYSEX {section:02X} {item:02X}: sin respuesta en {timeout_ms} ms")
             self.dump_blackbox(f"el sampler no respondio a SYSEX {section:02X} {item:02X}")
-            self._drain_until_quiet()   # que los restos de esa respuesta no se mezclen con la siguiente orden
+            if (section, item) in ((0x10, 0x2A), (0x10, 0x40), (0x10, 0x41)):
+                # cargas/escrituras de disco: el sampler sigue trabajando; la siguiente orden esperara su final
+                self._late_reply = ((section, item), time.time() + 240)
+            else:
+                self._drain_until_quiet()   # que los restos de esa respuesta no se mezclen con la siguiente orden
             raise TimeoutError(f"Sin respuesta del Akai para {section:02X} {item:02X}")
         status, sec, itm, data = rep
         if status == 0x45:  # 'E'
@@ -3668,11 +3705,20 @@ class AkaiS5000USB:
                 return i, items
         return None, items
 
-    def load_disk_file_to_ram(self, filename: str, is_program: bool = False) -> int:
+    @staticmethod
+    def load_timeout_ms(size: int) -> int:
+        """Tiempo maximo para que el S5000 cargue un archivo del disco en RAM. Medido: ~1 MB/s desde el
+        SCSI2SD (53 MB en 58 s); se deja el doble de margen. Sin tamaño conocido se esperan 4 minutos
+        (el S5000 no da el tamaño de los archivos del disco y no contesta a nada mientras carga)."""
+        if not size:
+            return 240000
+        return int(min(600000, max(15000, 20000 + size / 500)))
+
+    def load_disk_file_to_ram(self, filename: str, is_program: bool = False, size: int = 0) -> int:
         """10 2A + nombre (formato aksy). Comprueba que aparece en RAM y devuelve su indice."""
         _, before = self.find_in_ram(filename, is_program)
         # 10 2A <nombre con extension> <modo>: modo 0 = carga normal (docs de s5000-tools)
-        self.sysex_cmd(0x10, 0x2A, encode_str(filename) + bytes([0]), timeout_ms=15000)
+        self.sysex_cmd(0x10, 0x2A, encode_str(filename) + bytes([0]), timeout_ms=self.load_timeout_ms(size))
         for _ in range(20):
             idx, after = self.find_in_ram(filename, is_program)
             if idx is not None:
@@ -3689,11 +3735,12 @@ class AkaiS5000USB:
             return []
         return [None] * cnt   # solo interesa el numero
 
-    def load_disk_to_memory(self, filename: str):
+    def load_disk_to_memory(self, filename: str, size: int = 0):
         """Carga en la memoria del sampler un archivo de la carpeta actual del disco (como LOAD en el frontal).
         Un programa carga tambien sus samples y un multi sus programas. Devuelve (samples, programas) nuevos."""
         s0, p0 = len(self.list_ram_samples()), len(self.list_ram_programs())
-        self.sysex_cmd(0x10, 0x2A, encode_str(filename) + bytes([0]), timeout_ms=60000)
+        self.sysex_cmd(0x10, 0x2A, encode_str(filename) + bytes([0]),
+                       timeout_ms=max(60000, self.load_timeout_ms(size)))
         last, stable = None, 0
         for _ in range(60):          # los programas/multis grandes tardan en terminar de cargar
             now = (len(self.list_ram_samples()), len(self.list_ram_programs()))
@@ -3728,7 +3775,8 @@ class AkaiS5000USB:
                     time.sleep(0.5)
 
     @_locked
-    def download_from_disk_or_ram(self, filename: str, is_ram: bool = False, ram_index: int = 0) -> bytes:
+    def download_from_disk_or_ram(self, filename: str, is_ram: bool = False, ram_index: int = 0,
+                                  size: int = 0) -> bytes:
         is_prog = filename.lower().endswith(".akp")
 
         if is_ram:
@@ -3755,8 +3803,11 @@ class AkaiS5000USB:
         if idx is not None:
             self._log(f"  '{filename}' ya estaba en RAM")
             return self.download_ram_item(idx, is_program=is_prog, name=filename)
-        self._log("  Cargando en RAM (10 2A)...")
-        idx = self.load_disk_file_to_ram(filename, is_program=is_prog)
+        self._log("  Cargando en RAM (10 2A)... (un sample muy grande puede tardar más de un minuto)")
+        if size > 8 * 1024 * 1024:
+            self._log(f"  Archivo grande ({size / 1048576:.0f} MB): el Akai tardará en cargarlo "
+                      f"(hasta {self.load_timeout_ms(size) // 1000} s)…")
+        idx = self.load_disk_file_to_ram(filename, is_program=is_prog, size=size)
         try:
             return self.download_ram_item(idx, is_program=is_prog, name=filename)
         finally:
@@ -8203,6 +8254,10 @@ def _akai_get_lcd(self, timeout_ms: int = 1200):
                     break       # fin de la imagen sin bloque de estado
                 continue
             if pkt == BUSY_BYTES:
+                continue
+            if not pix and pkt[:3] == b"\xf0\x47\x5e":
+                # respuesta SysEx atrasada de otra orden: no es la pantalla, se ignora
+                self.trace_line("<-", f"LCD: se ignora una respuesta atrasada {pkt[:12].hex(' ')}")
                 continue
             first = False
             if len(pkt) == 64:
