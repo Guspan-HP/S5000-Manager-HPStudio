@@ -212,6 +212,10 @@ _EXACT = {
     'Enter/Play: mantenlo pulsado para escuchar.\nTeclas del PC: flechas = cursor, Intro = Enter,\nEsc = Exit, RePág/AvPág = rueda.': 'Enter/Play: hold it down to audition.\nPC keys: arrows = cursor, Return = Enter,\nEsc = Exit, PgUp/PgDn = wheel.',
     'El sampler no ha enviado la pantalla (reintentando…)': 'The sampler has not sent the screen (retrying…)',
     'En directo': 'Live',
+    'Consejo: es mucho más rápido escucharlo en el propio sampler, con el teclado MIDI o con Enter/Play en la pestaña SAMPLER. Ya está cargado en su memoria.': 'Tip: it is much faster to listen to it on the sampler itself, with the MIDI keyboard or Enter/Play in the SAMPLER tab. It is already loaded in its memory.',
+    'Sample grande': 'Large sample',
+    '▶ Transferir y escuchar': '▶ Transfer and listen',
+    '🎹 Dejarlo en el sampler': '🎹 Leave it on the sampler',
     'Clic en un trozo: escucharlo  ·  Botón derecho: cortar en ese punto  ·  Teclado MIDI: C3 = trozo 1, C#3 = trozo 2…': 'Click a slice: listen  ·  Right click: cut at that point  ·  MIDI keyboard: C3 = slice 1, C#3 = slice 2…',
     'ARCHIVOS': 'FILES',
     'Sin conectar': 'Not connected',
@@ -766,6 +770,10 @@ _PHRASES = [
     ("  ⚠ '{0}' está VACÍO en la RAM del sampler (0 muestras): no hay audio que reproducir. Suele pasar al enviar un WAV que no es de 16 bits; bórralo de la RAM y vuelve a enviarlo.", "  ⚠ '{0}' is EMPTY in the sampler RAM (0 samples): there is no audio to play. This usually happens when sending a WAV that is not 16-bit; delete it from RAM and send it again."),
     ("Cargando en RAM (10 2A)...", "Loading into RAM (10 2A)..."),
     ("Cargando en RAM (10 2A)... (un sample muy grande puede tardar más de un minuto)", "Loading into RAM (10 2A)... (a very large sample can take over a minute)"),
+    ("'{0}' es un sample grande (≈ {1} MB): el Akai ha tardado {2} en cargarlo en su memoria.", "'{0}' is a large sample (≈ {1} MB): the Akai took {2} to load it into its memory."),
+    ("Transferirlo al PC para escucharlo llevará unos {0} (el USB de la tarjeta va a unos 300 KB/s).", "Transferring it to the PC to listen will take about {0} (the card's USB runs at about 300 KB/s)."),
+    ("'{0}' se queda en la memoria del Akai: escúchalo en el sampler (teclado MIDI o Enter/Play en la pestaña SAMPLER).", "'{0}' stays in the Akai memory: listen to it on the sampler (MIDI keyboard or Enter/Play in the SAMPLER tab)."),
+    ("Preescucha de '{0}' cancelada.", "Preview of '{0}' cancelled."),
     ("Esperando a que el Akai termine la orden anterior (hasta {0} s)…", "Waiting for the Akai to finish the previous command (up to {0} s)…"),
     ("Archivo grande ({0} MB): el Akai tardará en cargarlo (hasta {1} s)…", "Large file ({0} MB): the Akai will take a while to load it (up to {1} s)…"),
     ("Aviso: no se pudo borrar '{0}' de RAM: {1}", "Warning: could not delete '{0}' from RAM: {1}"),
@@ -921,6 +929,10 @@ _PHRASES = [
 
 # Traducciones al frances (mismas claves en español que _EXACT / _PHRASES)
 _EXACT_FR = {
+    'Consejo: es mucho más rápido escucharlo en el propio sampler, con el teclado MIDI o con Enter/Play en la pestaña SAMPLER. Ya está cargado en su memoria.': "Astuce : il est bien plus rapide de l'écouter sur le sampler lui-même, avec le clavier MIDI ou Enter/Play dans l'onglet SAMPLER. Il est déjà chargé dans sa mémoire.",
+    'Sample grande': 'Gros sample',
+    '▶ Transferir y escuchar': '▶ Transférer et écouter',
+    '🎹 Dejarlo en el sampler': '🎹 Le laisser sur le sampler',
     '● Desconectado (Cierra S56K Editor antes de conectar)': '● Déconnecté (fermez S56K Editor avant de connecter)',
     '● Desconectado': '● Déconnecté',
     '● Conectado: AKAI S5000': '● Connecté : AKAI S5000',
@@ -1527,6 +1539,10 @@ _PHRASES_FR = [
     ("'{0}' -> handle en RAM {1}", "'{0}' -> handle RAM {1}"),
     ("  ⚠ '{0}' está VACÍO en la RAM del sampler (0 muestras): no hay audio que reproducir. Suele pasar al enviar un WAV que no es de 16 bits; bórralo de la RAM y vuelve a enviarlo.", "  ⚠ '{0}' est VIDE dans la RAM du sampler (0 échantillon) : il n'y a pas d'audio à jouer. Cela arrive en général en envoyant un WAV qui n'est pas en 16 bits ; supprimez-le de la RAM et renvoyez-le."),
     ('Cargando en RAM (10 2A)...', 'Chargement en RAM (10 2A)...'),
+    ("'{0}' es un sample grande (≈ {1} MB): el Akai ha tardado {2} en cargarlo en su memoria.", "'{0}' est un gros sample (≈ {1} Mo) : l'Akai a mis {2} à le charger dans sa mémoire."),
+    ("Transferirlo al PC para escucharlo llevará unos {0} (el USB de la tarjeta va a unos 300 KB/s).", "Le transférer sur le PC pour l'écouter prendra environ {0} (l'USB de la carte va à environ 300 Ko/s)."),
+    ("'{0}' se queda en la memoria del Akai: escúchalo en el sampler (teclado MIDI o Enter/Play en la pestaña SAMPLER).", "'{0}' reste dans la mémoire de l'Akai : écoutez-le sur le sampler (clavier MIDI ou Enter/Play dans l'onglet SAMPLER)."),
+    ("Preescucha de '{0}' cancelada.", "Aperçu de '{0}' annulé."),
     ('Cargando en RAM (10 2A)... (un sample muy grande puede tardar más de un minuto)', 'Chargement en RAM (10 2A)... (un très gros sample peut prendre plus d\'une minute)'),
     ('Esperando a que el Akai termine la orden anterior (hasta {0} s)…', 'Attente de la fin de la commande précédente de l\'Akai (jusqu\'à {0} s)…'),
     ('Archivo grande ({0} MB): el Akai tardará en cargarlo (hasta {1} s)…', 'Gros fichier ({0} Mo) : l\'Akai mettra du temps à le charger (jusqu\'à {1} s)…'),
@@ -2043,6 +2059,46 @@ _ICON_32 = (
 _icon_refs = []
 
 
+def ask_choice(parent, title, text, buttons, default=None):
+    """Dialogo modal con varios botones: devuelve la clave del boton pulsado (None si se cierra)."""
+    BG = "#181c24"
+    d = tk.Toplevel(parent)
+    d.title(title)
+    d.configure(bg=BG)
+    d.resizable(False, False)
+    d.transient(parent)
+    apply_app_icon(d)
+    res = {"v": None}
+    tk.Label(d, text=text, bg=BG, fg="#e6edf3", font=("Segoe UI", 10), justify=tk.LEFT,
+             wraplength=520).pack(padx=22, pady=(20, 14), anchor="w")
+    bar = tk.Frame(d, bg=BG)
+    bar.pack(fill=tk.X, padx=18, pady=(0, 18))
+
+    def pick(k):
+        res["v"] = k
+        d.destroy()
+    first = None
+    for k, label in buttons:
+        b = tk.Button(bar, text=label, command=lambda k=k: pick(k), relief=tk.FLAT, padx=12, pady=6,
+                      bg="#1f6feb" if k == default else "#2b3242", fg="white", font=("Segoe UI", 9, "bold"))
+        b.pack(side=tk.LEFT, padx=4)
+        if k == default or first is None:
+            first = b
+    d.bind("<Escape>", lambda e: pick(None))
+    d.protocol("WM_DELETE_WINDOW", lambda: pick(None))
+    d.update_idletasks()
+    try:
+        x = parent.winfo_rootx() + (parent.winfo_width() - d.winfo_width()) // 2
+        y = parent.winfo_rooty() + (parent.winfo_height() - d.winfo_height()) // 3
+        d.geometry(f"+{max(0, x)}+{max(0, y)}")
+    except tk.TclError:
+        pass
+    d.grab_set()
+    first.focus_set()
+    d.wait_window()
+    return res["v"]
+
+
 def make_flow(frame):
     """Convierte una barra de botones empaquetados en fila en una barra que salta de linea cuando
     la ventana es estrecha (asi no se corta ningun boton). Cada linea es un marco propio."""
@@ -2261,7 +2317,7 @@ def usb_repair_windows():
 #  AUTORIA / AYUDA
 # ---------------------------------------------------------------------
 APP_VERSION = "v27"
-APP_BUILD = "1.27.1"   # lo actualiza build.py en cada compilacion del instalador
+APP_BUILD = "1.27.2"   # lo actualiza build.py en cada compilacion del instalador
 APP_AUTHOR = "Guspan"
 APP_STUDIO = "Habitaculo Perfecto Studios"
 APP_CONTACT = "Gustavo@com-3.es"
@@ -2982,6 +3038,13 @@ def _locked(fn):
         with self.lock:
             return fn(self, *a, **k)
     return wrapper
+
+
+class PreviewCancelled(Exception):
+    """El usuario no quiso esperar la transferencia de un sample grande (kept: se queda en la RAM del Akai)."""
+    def __init__(self, kept=False):
+        super().__init__("cancelado")
+        self.kept = kept
 
 
 class AkaiS5000USB:
@@ -3774,9 +3837,14 @@ class AkaiS5000USB:
                 else:
                     time.sleep(0.5)
 
+    USB_KBPS = 290          # velocidad real de descarga por la IB-S56USB (USB 1.1)
+    DISK_LOAD_MBPS = 0.9    # carga del disco del S5000 (SCSI2SD) a su RAM
+
     @_locked
     def download_from_disk_or_ram(self, filename: str, is_ram: bool = False, ram_index: int = 0,
-                                  size: int = 0) -> bytes:
+                                  size: int = 0, confirm=None) -> bytes:
+        """confirm(mb, t_carga, t_transfer) -> "go" | "keep" | "cancel": se pregunta tras cargar en RAM
+        un archivo del disco cuando la transferencia al PC va a durar mas de 10 s."""
         is_prog = filename.lower().endswith(".akp")
 
         if is_ram:
@@ -3807,11 +3875,25 @@ class AkaiS5000USB:
         if size > 8 * 1024 * 1024:
             self._log(f"  Archivo grande ({size / 1048576:.0f} MB): el Akai tardará en cargarlo "
                       f"(hasta {self.load_timeout_ms(size) // 1000} s)…")
+        t0 = time.time()
         idx = self.load_disk_file_to_ram(filename, is_program=is_prog, size=size)
+        t_load = time.time() - t0
+        keep = False
         try:
+            if confirm is not None:
+                mb = size / 1048576 if size else max(0.0, t_load - 0.4) * self.DISK_LOAD_MBPS
+                t_xfer = mb * 1024 / self.USB_KBPS
+                if t_xfer > 10:
+                    choice = confirm(mb, t_load, t_xfer)
+                    if choice == "keep":
+                        keep = True
+                        raise PreviewCancelled(kept=True)
+                    if choice != "go":
+                        raise PreviewCancelled(kept=False)
             return self.download_ram_item(idx, is_program=is_prog, name=filename)
         finally:
-            self.delete_ram_item(idx, is_program=is_prog, name=filename)
+            if not keep:
+                self.delete_ram_item(idx, is_program=is_prog, name=filename)
 
 
 # =====================================================================
@@ -10822,8 +10904,11 @@ class S5000ManagerApp(tk.Tk):
         self.log(f"Descargando preescucha de '{name}' desde Akai...")
         t0 = time.time()
 
+        def confirm(mb, t_load, t_xfer):
+            return self._ask_ui(lambda: self._ask_big_preview(name, mb, t_load, t_xfer))
+
         def work():
-            return self.akai.download_from_disk_or_ram(name, is_ram=is_ram, ram_index=ram_idx)
+            return self.akai.download_from_disk_or_ram(name, is_ram=is_ram, ram_index=ram_idx, confirm=confirm)
 
         def done(data):
             self.log(f"  Descargado en {time.time() - t0:.1f} s ({len(data) / 1024 / max(0.01, time.time() - t0):.0f} KB/s)")
@@ -10831,12 +10916,52 @@ class S5000ManagerApp(tk.Tk):
             self._play_preview_bytes(name, data)
 
         def fail(ex):
+            if isinstance(ex, PreviewCancelled):
+                if ex.kept:
+                    self.log(f"'{name}' se queda en la memoria del Akai: escúchalo en el sampler "
+                             f"(teclado MIDI o Enter/Play en la pestaña SAMPLER).")
+                    self.show_tab("sampler")
+                else:
+                    self.log(f"Preescucha de '{name}' cancelada.")
+                return
             self.akai.recover_bus()
             self.log(f"Error en preescucha de '{name}': {ex}")
             self.log(f"Volcado crudo de la ultima respuesta USB: {DEBUG_DUMP_PATH}")
             messagebox.showerror("Error al reproducir desde Akai", f"No se pudo preescuchar '{name}':\n{ex}{self._iso_tip()}")
 
         self.run_bg(work, done, fail)
+
+    def _ask_ui(self, fn):
+        """Desde un hilo de trabajo: ejecuta fn en la ventana (hilo de Tk) y espera su resultado."""
+        if threading.current_thread() is threading.main_thread():
+            return fn()
+        ev, box = threading.Event(), {}
+
+        def call():
+            try:
+                box["r"] = fn()
+            finally:
+                ev.set()
+        self._ui_queue.put(("call", call))
+        ev.wait()
+        return box.get("r")
+
+    @staticmethod
+    def _fmt_secs(s):
+        s = int(round(s))
+        return f"{s} s" if s < 60 else f"{s // 60} min {s % 60:02d} s"
+
+    def _ask_big_preview(self, name, mb, t_load, t_xfer):
+        """Aviso antes de transferir un sample grande: tiempo estimado, consejo y elegir."""
+        msg = (tr("'{0}' es un sample grande (≈ {1} MB): el Akai ha tardado {2} en cargarlo en su memoria.")
+               .format(name, f"{mb:.0f}" if mb >= 10 else f"{mb:.1f}", self._fmt_secs(t_load))
+               + "\n\n" + tr("Transferirlo al PC para escucharlo llevará unos {0} (el USB de la tarjeta va a unos 300 KB/s).")
+               .format(self._fmt_secs(t_xfer))
+               + "\n\n" + tr("Consejo: es mucho más rápido escucharlo en el propio sampler, con el teclado MIDI o con "
+                              "Enter/Play en la pestaña SAMPLER. Ya está cargado en su memoria."))
+        return ask_choice(self, tr("Sample grande"), msg,
+                          [("go", tr("▶ Transferir y escuchar")), ("keep", tr("🎹 Dejarlo en el sampler")),
+                           ("cancel", tr("Cancelar"))], default="keep")
 
     def _play_preview_bytes(self, name: str, data: bytes, src: str = "AKAI", loop=None):
         self._play_loop_info = None

@@ -1,5 +1,8 @@
 # Cambios de S5000 Manager
 
+## 1.27.2 — 2026-12-06
+- Preescucha de samples grandes desde el disco del Akai: si la transferencia al PC va a durar más de 10 s, se avisa con el tamaño y el tiempo estimados y se puede transferir y escuchar, dejarlo cargado en el sampler para escucharlo allí, o cancelar.
+
 ## 1.27.1 — 2026-12-06
 - Previsualizar samples muy grandes (p. ej. 53 MB) desde el disco del Akai: se espera a que el S5000 termine de cargarlos en RAM (antes se cortaba a los 15 s y la conexión USB quedaba descolocada durante un rato).
 - Si el sampler sigue ocupado con una orden larga, la siguiente orden espera a que termine; las respuestas atrasadas se descartan en vez de confundirse con otras (también en la pantalla remota).
