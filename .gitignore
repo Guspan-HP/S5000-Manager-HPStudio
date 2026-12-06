@@ -1,0 +1,10 @@
+__pycache__/
+*.pyc
+build/
+installer/wheels/*.whl
+s5000_manager_config.json
+s5000_manager_error.log
+s5000_traza_usb.txt
+s5000_ultima_descarga.bin
+trazas/
+AKAI_READY/

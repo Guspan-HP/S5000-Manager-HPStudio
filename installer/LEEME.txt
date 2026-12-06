@@ -1,0 +1,36 @@
+S5000 Manager {VERSION}
+Gestor de archivos PC <-> AKAI S5000 / S6000 por USB (tarjeta IB-S56USB)
+Guspan · Habitaculo Perfecto Studios · Gustavo@com-3.es
+======================================================================
+
+INSTALACIÓN
+-----------
+1. Si no lo tienes, instala Python 3.10 o posterior desde https://www.python.org
+   marcando la casilla "Add python.exe to PATH".
+2. Ejecuta S5000_Manager_Setup_{VERSION}.exe y sigue los pasos.
+   - Se instala para tu usuario (no pide permisos de administrador) en
+     %LOCALAPPDATA%\Programs\S5000 Manager
+   - Instala las librerías USB (pyusb, libusb-package) incluidas en el instalador.
+   - Crea el icono "S5000 Manager" en el Escritorio y en el menú Inicio.
+3. La tarjeta IB-S56USB debe usar el controlador WinUSB (si S56K Editor
+   funciona en tu PC, ya está bien).
+
+Para actualizar a una versión nueva basta con ejecutar el nuevo instalador:
+se conservan tus preferencias.
+
+Para desinstalar: menú Inicio > S5000 Manager > Desinstalar S5000 Manager,
+o Configuración de Windows > Aplicaciones.
+
+VERSIÓN PORTABLE (sin instalar)
+-------------------------------
+Copia la carpeta Portable donde quieras, abre una ventana de comandos y
+ejecuta una vez:   py -m pip install pyusb libusb-package
+Después abre S5000_Manager.pyw con doble clic.
+
+El manual completo (español, English, français) está en la carpeta del programa
+y se abre con el botón "❓ Ayuda".
+
+Si Windows muestra «Windows protegió tu PC», pulsa «Más información» y luego
+«Ejecutar de todos modos» (el instalador no está firmado digitalmente).
+
+English: README_EN.txt   ·   Français : LISEZMOI_FR.txt
