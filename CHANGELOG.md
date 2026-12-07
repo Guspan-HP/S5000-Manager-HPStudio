@@ -1,5 +1,11 @@
 # Cambios de S5000 Manager
 
+## 1.27.5 — 2026-12-07
+- Programa AKP: al subir la nota baja por encima de la alta (o al revés) el keygroup se mueve entero en vez de ensancharse
+- Programa AKP: la fila que editas ya no salta de sitio en la tabla y el editor sigue mostrando el mismo keygroup
+- La rueda del ratón ya no cambia sin querer la nota o el sample de las listas desplegables
+- Aviso en la barra de estado cuando dos keygroups se solapan
+
 ## 1.27.4 — 2026-12-07
 - Programa AKP: nuevo botón «⊙ Tono original» (Mayús+clic = todos los keygroups) y mapeo «Frases / loops: una nota por sample a su tono original (desde C3)»
 - Programa AKP: la casilla «Tecl.» (seguir el teclado) ahora se ve marcada en Windows

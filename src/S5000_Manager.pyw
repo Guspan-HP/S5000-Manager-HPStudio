@@ -129,6 +129,7 @@ def save_config(cfg: dict):
 
 # Textos completos (se traducen solo si el texto/linea coincide entero)
 _EXACT = {
+    '⚠ keygroups solapados en {0}': '⚠ overlapping keygroups at {0}',
     'Frases / loops: una nota por sample a su tono original (desde C3)': 'Phrases / loops: one note per sample at its original pitch (from C3)',
     '⊙ Tono original': '⊙ Original pitch',
     'Quita «Seguir el teclado» en todas las zonas de este keygroup (o de todos, con Mayús): cada sample suena a su tono original en la tecla donde lo pongas.': 'Turns off keyboard tracking in every zone of this keygroup (or all of them, with Shift): each sample plays at its original pitch on whatever key you put it.',
@@ -934,6 +935,7 @@ _PHRASES = [
 
 # Traducciones al frances (mismas claves en español que _EXACT / _PHRASES)
 _EXACT_FR = {
+    '⚠ keygroups solapados en {0}': '⚠ keygroups superposés sur {0}',
     'Frases / loops: una nota por sample a su tono original (desde C3)': 'Phrases / boucles : une note par sample à sa hauteur d\'origine (à partir de C3)',
     '⊙ Tono original': '⊙ Hauteur d\'origine',
     'Quita «Seguir el teclado» en todas las zonas de este keygroup (o de todos, con Mayús): cada sample suena a su tono original en la tecla donde lo pongas.': 'Désactive le suivi du clavier dans toutes les zones de ce keygroup (ou de tous, avec Maj) : chaque sample joue à sa hauteur d\'origine sur la touche où vous le placez.',
@@ -2327,7 +2329,7 @@ def usb_repair_windows():
 #  AUTORIA / AYUDA
 # ---------------------------------------------------------------------
 APP_VERSION = "v27"
-APP_BUILD = "1.27.4"   # lo actualiza build.py en cada compilacion del instalador
+APP_BUILD = "1.27.5"   # lo actualiza build.py en cada compilacion del instalador
 APP_AUTHOR = "Guspan"
 APP_STUDIO = "Habitaculo Perfecto Studios"
 APP_CONTACT = "Gustavo@com-3.es"
@@ -7519,6 +7521,9 @@ class ProgramBuilder(tk.Toplevel):
         self.tv.pack(side=tk.LEFT, fill=tk.BOTH, expand=True)
         sb.pack(side=tk.LEFT, fill=tk.Y)
         self.tv.bind("<<TreeviewSelect>>", self._on_kg_select)
+        # la rueda del raton sobre una lista desplegable cambiaba la nota o el sample sin querer
+        for seq in ("<MouseWheel>", "<Button-4>", "<Button-5>"):
+            self.bind_class("TCombobox", seq, lambda e: "break")
 
         # editor del keygroup
         right = tk.Frame(body, bg="#11151c", padx=10, pady=8)
@@ -7605,7 +7610,7 @@ class ProgramBuilder(tk.Toplevel):
         self._update_title()
 
     # ---------------------------------------------------------------- refrescar
-    def refresh(self):
+    def refresh(self, sort=True):
         self.lst.delete(*self.lst.get_children())
         used = {z["sample"].upper() for k in self.kgs for z in k["zones"]}
         for ref, sm in sorted(self.samples.items()):
@@ -7615,7 +7620,11 @@ class ProgramBuilder(tk.Toplevel):
         for cmb, _vs in self.zw:
             cmb.config(values=names)
         self.tv.delete(*self.tv.get_children())
-        self.kgs.sort(key=lambda k: (k["lo"], k["hi"]))
+        if sort:   # al editar un keygroup no se reordena: la fila no salta de sitio mientras se trabaja
+            cur_obj = self.kgs[self.cur] if self.cur is not None and self.cur < len(self.kgs) else None
+            self.kgs.sort(key=lambda k: (k["lo"], k["hi"]))
+            if cur_obj is not None:   # seguir apuntando al mismo keygroup tras reordenar
+                self.cur = next(i for i, k in enumerate(self.kgs) if k is cur_obj)
         for i, k in enumerate(self.kgs):
             zs = [f"{z['sample']}" + (f" [{z['vlo']}-{z['vhi']}]" if (z["vlo"], z["vhi"]) != (0, 127) else "")
                   + ("" if z.get("track", True) else " ⊙") + (" 🔇" if z.get("level", 0) <= -90 else "")
@@ -7630,7 +7639,12 @@ class ProgramBuilder(tk.Toplevel):
         txt = f"{len(self.kgs)} keygroup(s)  ·  {len(used)} sample(s) en uso"
         if missing:
             txt += f"  ·  ⚠ faltan: {', '.join(missing[:5])}"
-        self.lbl_status.config(text=txt, fg="#f85149" if missing else "#8b949e")
+        over = sorted({n for i, a in enumerate(self.kgs) for b in self.kgs[i + 1:]
+                       for n in range(max(a["lo"], b["lo"]), min(a["hi"], b["hi"]) + 1)})
+        if over:
+            txt += "  ·  " + tr("⚠ keygroups solapados en {0}").format(
+                ", ".join(note_name(n) for n in over[:6]) + ("…" if len(over) > 6 else ""))
+        self.lbl_status.config(text=txt, fg="#f85149" if missing else "#d29922" if over else "#8b949e")
         self.draw_keyboard()
 
     def _on_kg_select(self, _e=None):
@@ -7667,6 +7681,12 @@ class ProgramBuilder(tk.Toplevel):
         k = self.kgs[self.cur]
         lo, hi = self.cmb_lo.current(), self.cmb_hi.current()
         if lo >= 0 and hi >= 0:
+            width = k["hi"] - k["lo"]
+            if lo > hi:
+                if lo != k["lo"]:     # se ha subido la nota baja por encima de la alta: se mueve el keygroup
+                    hi = min(127, lo + width)
+                else:                 # se ha bajado la nota alta por debajo de la baja: tambien se mueve
+                    lo = max(0, hi - width)
             k["lo"], k["hi"] = min(lo, hi), max(lo, hi)
         zones = []
         for cmb, vs in self.zw:
@@ -7688,7 +7708,7 @@ class ProgramBuilder(tk.Toplevel):
         k["zones"] = zones
         self._touch()
         cur_key = (k["lo"], k["hi"], id(k))
-        self.refresh()
+        self.refresh(sort=False)
         for i, kk in enumerate(self.kgs):   # el orden puede cambiar: seguir seleccionando el mismo
             if id(kk) == cur_key[2]:
                 self.cur = i
