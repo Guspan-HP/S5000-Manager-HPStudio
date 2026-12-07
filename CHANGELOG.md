@@ -1,5 +1,10 @@
 # Cambios de S5000 Manager
 
+## 1.27.4 — 2026-12-07
+- Programa AKP: nuevo botón «⊙ Tono original» (Mayús+clic = todos los keygroups) y mapeo «Frases / loops: una nota por sample a su tono original (desde C3)»
+- Programa AKP: la casilla «Tecl.» (seguir el teclado) ahora se ve marcada en Windows
+- Al tocar con el teclado un programa, las frases y loops largos suenan enteros (antes se cortaban a los 8 s) y a su tono original empiezan al instante
+
 ## 1.27.3 — 2026-12-06
 - La línea «Cargando en RAM… puede tardar más de un minuto» parpadea en la consola mientras el Akai carga el sample
 - Tras «Dejarlo en el sampler» o «Cargar en memoria», la pantalla del sampler se refresca sola (se pulsa la tecla de modo), sin tener que pulsar Sampler a mano

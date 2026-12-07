@@ -129,6 +129,10 @@ def save_config(cfg: dict):
 
 # Textos completos (se traducen solo si el texto/linea coincide entero)
 _EXACT = {
+    'Frases / loops: una nota por sample a su tono original (desde C3)': 'Phrases / loops: one note per sample at its original pitch (from C3)',
+    '⊙ Tono original': '⊙ Original pitch',
+    'Quita «Seguir el teclado» en todas las zonas de este keygroup (o de todos, con Mayús): cada sample suena a su tono original en la tecla donde lo pongas.': 'Turns off keyboard tracking in every zone of this keygroup (or all of them, with Shift): each sample plays at its original pitch on whatever key you put it.',
+    'Selecciona un keygroup (o pulsa con Mayús para todos).': 'Select a keygroup (or Shift-click for all of them).',
     # Ventana principal
     "● Desconectado (Cierra S56K Editor antes de conectar)": "● Disconnected (close S56K Editor before connecting)",
     "● Desconectado": "● Disconnected",
@@ -930,6 +934,10 @@ _PHRASES = [
 
 # Traducciones al frances (mismas claves en español que _EXACT / _PHRASES)
 _EXACT_FR = {
+    'Frases / loops: una nota por sample a su tono original (desde C3)': 'Phrases / boucles : une note par sample à sa hauteur d\'origine (à partir de C3)',
+    '⊙ Tono original': '⊙ Hauteur d\'origine',
+    'Quita «Seguir el teclado» en todas las zonas de este keygroup (o de todos, con Mayús): cada sample suena a su tono original en la tecla donde lo pongas.': 'Désactive le suivi du clavier dans toutes les zones de ce keygroup (ou de tous, avec Maj) : chaque sample joue à sa hauteur d\'origine sur la touche où vous le placez.',
+    'Selecciona un keygroup (o pulsa con Mayús para todos).': 'Sélectionnez un keygroup (ou Maj+clic pour tous).',
     'Consejo: es mucho más rápido escucharlo en el propio sampler, con el teclado MIDI o con Enter/Play en la pestaña SAMPLER. Ya está cargado en su memoria.': "Astuce : il est bien plus rapide de l'écouter sur le sampler lui-même, avec le clavier MIDI ou Enter/Play dans l'onglet SAMPLER. Il est déjà chargé dans sa mémoire.",
     'Sample grande': 'Gros sample',
     '▶ Transferir y escuchar': '▶ Transférer et écouter',
@@ -2319,7 +2327,7 @@ def usb_repair_windows():
 #  AUTORIA / AYUDA
 # ---------------------------------------------------------------------
 APP_VERSION = "v27"
-APP_BUILD = "1.27.3"   # lo actualiza build.py en cada compilacion del instalador
+APP_BUILD = "1.27.4"   # lo actualiza build.py en cada compilacion del instalador
 APP_AUTHOR = "Guspan"
 APP_STUDIO = "Habitaculo Perfecto Studios"
 APP_CONTACT = "Gustavo@com-3.es"
@@ -5439,7 +5447,9 @@ def _channels_to_wav(chans, rate: int, bits: int, tag: int, root=None, loop=None
     if tag == 3 and bits == 32:
         a = _array.array("f", inter)
     elif bits == 16:
-        a = _array.array("h", [32767 if v >= 0.99997 else -32768 if v <= -1 else int(round(v * 32768)) for v in inter])
+        # int(x + 32768.5) - 32768 redondea igual que round() pero mucho mas rapido (importa en WAV largos)
+        a = _array.array("h", [32767 if v >= 0.99997 else -32768 if v <= -1 else int(v * 32768 + 32768.5) - 32768
+                               for v in inter])
     elif bits in (24, 32):
         top = 2147483392 if bits == 24 else 2147483647
         a = _array.array("i", [top if v >= 0.9999999 else -2147483648 if v <= -1 else int(round(v * 2147483648))
@@ -6738,6 +6748,7 @@ class ZoneRenderer:
 
     def __init__(self):
         self.chans = {}
+        self.raw = {}
         self.cache = {}
 
     def _load(self, path):
@@ -6751,12 +6762,56 @@ class ZoneRenderer:
             if info.get("loops"):
                 ls, le = info["loops"][0]
                 loop = (ls, le + 1)
+            pcm16 = None   # PCM de 16 bits tal cual: permite tocarlo a su tono sin recalcular nada
+            if info.get("bits") == 16 and info.get("tag") in (1, 0xFFFE) and info.get("channels") in (1, 2):
+                pcm16 = (data[info["data_off"]:info["data_off"] + info["frames"] * info["align"]], info["channels"])
             self.chans[path] = (_wav_to_channels(data, info), info["rate"], loop)
+            self.raw[path] = pcm16
             if len(self.chans) > 24:
-                self.chans.pop(next(iter(self.chans)))
+                old = next(iter(self.chans))
+                self.chans.pop(old)
+                self.raw.pop(old, None)
         return self.chans[path]
 
-    def render(self, items, note, vel, max_s=8.0):
+    def _fast(self, item, note, g_vel):
+        """Una sola zona a su tono original: se copia el audio del WAV aplicando solo el volumen
+        (frases o loops de minutos suenan al instante, sin recalcular el sonido)."""
+        path, root, semis, cents, pan, gain = item
+        if note - root + semis + cents / 100 != 0:
+            return None
+        _chans, rate, loop = self._load(path)
+        raw = self.raw.get(path)
+        if not raw:
+            return None
+        pcm, ch = raw
+        if ch == 1 and pan != 0:
+            return None
+        g = g_vel * gain
+        a = _array.array("h")
+        a.frombytes(pcm[:len(pcm) // 2 * 2])
+        if sys.byteorder == "big":
+            a.byteswap()
+        if abs(g - 1) > 1e-6:
+            a = _array.array("h", [32767 if v > 32767 else -32768 if v < -32768 else v
+                                   for v in (int(x * g) for x in a)] if g > 1 else [int(x * g) for x in a])
+        if sys.byteorder == "big":
+            a.byteswap()
+        out = a.tobytes()
+        align = ch * 2
+        fmt = struct.pack("<HHIIHH", 1, ch, rate, rate * align, align, 16)
+        body = b"WAVE" + b"fmt " + struct.pack("<I", 16) + fmt + b"data" + struct.pack("<I", len(out)) + out
+        if len(out) & 1:
+            body += b"\x00"
+        smpl = struct.pack("<IIIIIIIII", 0, 0, int(1e9 / rate), 60, 0, 0, 0, 1 if loop else 0, 0)
+        if loop:
+            smpl += struct.pack("<IIIIII", 0, 0, int(loop[0]), max(int(loop[0]), int(loop[1]) - 1), 0, 0)
+        body += b"smpl" + struct.pack("<I", len(smpl)) + smpl
+        return b"RIFF" + struct.pack("<I", len(body)) + body
+
+    MAX_S_FIXED = 600.0   # a su tono original no hay que recalcular: suena entero (frases, loops largos)
+    MAX_S_SHIFT = 15.0    # transportado hay que recalcularlo: se limita para que la tecla responda rapido
+
+    def render(self, items, note, vel, max_s=None):
         """items: [(ruta, nota_raiz, semitonos, cents, pan, ganancia)]"""
         ck = (tuple(items), note, vel // 16)
         if ck in self.cache:
@@ -6764,13 +6819,21 @@ class ZoneRenderer:
         L, R = [], []
         rate, loops = None, set()
         g_vel = 0.25 + 0.75 * (vel / 127)
+        if len(items) == 1 and max_s is None:
+            wav = self._fast(items[0], note, g_vel)
+            if wav:
+                if len(self.cache) > 48:
+                    self.cache.pop(next(iter(self.cache)))
+                self.cache[ck] = wav
+                return wav
         for path, root, semis, cents, pan, gain in items:
             chans, r, loop = self._load(path)
             rate = rate or r
             shift = max(-36, min(36, note - root + semis + cents / 100))
             ratio = 2 ** (shift / 12) * (r / rate)
-            lim = int(r * max_s * ratio)
-            outs = [fx_resample(c[:lim], ratio) if ratio != 1 else list(c[:lim]) for c in chans]
+            secs = max_s if max_s is not None else (self.MAX_S_FIXED if ratio == 1 else self.MAX_S_SHIFT)
+            lim = int(r * secs * ratio)
+            outs = [fx_resample(c[:lim], ratio) if ratio != 1 else c[:lim] for c in chans]
             loops.add((int(loop[0] / ratio), int(loop[1] / ratio)) if loop else None)
             g = g_vel * gain
             if len(outs) == 1:
@@ -6779,13 +6842,13 @@ class ZoneRenderer:
             else:
                 gl = gr = g
                 srcl, srcr = outs[0], outs[1]
-            n = max(len(L), len(srcl))
-            L += [0.0] * (n - len(L))
-            R += [0.0] * (n - len(R))
-            for i, v in enumerate(srcl):
-                L[i] += v * gl
-            for i, v in enumerate(srcr):
-                R[i] += v * gr
+            for dst, src, gg in ((L, srcl, gl), (R, srcr, gr)):
+                if not dst:
+                    dst.extend([v * gg for v in src])
+                    continue
+                if len(dst) < len(src):
+                    dst.extend([0.0] * (len(src) - len(dst)))
+                dst[:len(src)] = [a + b * gg for a, b in zip(dst, src)]
         if not L:
             return None
         peak = max(max(L), -min(L), max(R), -min(R), 1e-9)
@@ -7435,6 +7498,8 @@ class ProgramBuilder(tk.Toplevel):
                            activebackground="#3b4458", activeforeground="white")
         m = tk.Menu(mb, tearoff=0)
         m.add_command(label="Kit de batería: una nota por sample (desde C1)", command=lambda: self.automap("kit"))
+        m.add_command(label="Frases / loops: una nota por sample a su tono original (desde C3)",
+                      command=lambda: self.automap("phrases"))
         m.add_command(label="Cromático: cada sample en su nota raíz", command=lambda: self.automap("chromatic"))
         m.add_command(label="Capas de velocidad: todos en todo el teclado", command=lambda: self.automap("velocity"))
         m.add_separator()
@@ -7492,7 +7557,7 @@ class ProgramBuilder(tk.Toplevel):
                 vs.append(v)
             vt = tk.BooleanVar(value=True)
             cb = tk.Checkbutton(right, variable=vt, command=self._apply, bg="#11151c", activebackground="#11151c",
-                                selectcolor="#0d1117")
+                                selectcolor="#0d1117", fg="#39c5cf", activeforeground="#39c5cf")
             cb.grid(row=r, column=6, padx=2)
             Tooltip(cb, "Seguir el teclado: marcado = el tono cambia con la nota (instrumentos); "
                         "sin marcar = suena siempre igual (loops, golpes, frases)")
@@ -7511,6 +7576,11 @@ class ProgramBuilder(tk.Toplevel):
         kb.grid(row=8, column=0, columnspan=6, sticky="w", pady=(12, 0))
         for text, cmd in (("+ Nuevo", self.new_kg), ("⧉ Duplicar", self.dup_kg), ("🗑 Eliminar", self.del_kg)):
             tk.Button(kb, text=text, command=cmd, bg="#2b3242", fg="white", relief=tk.FLAT, padx=8).pack(side=tk.LEFT, padx=(0, 4))
+        bt = tk.Button(kb, text="⊙ Tono original", command=self.fix_pitch, bg="#2b3242", fg="white", relief=tk.FLAT, padx=8)
+        bt.pack(side=tk.LEFT, padx=(8, 4))
+        Tooltip(bt, "Quita «Seguir el teclado» en todas las zonas de este keygroup (o de todos, con Mayús): "
+                    "cada sample suena a su tono original en la tecla donde lo pongas.")
+        bt.bind("<Shift-Button-1>", lambda e: (self.fix_pitch(all_kgs=True), "break")[1])
         tk.Label(right, text="Pan: −50 izquierda · +50 derecha. La nota raíz y el loop los toma el sampler "
                             "de cada WAV (prepáralos en el Editor).",
                  fg="#6e7681", bg="#11151c", font=("Segoe UI", 8), justify=tk.LEFT,
@@ -7731,9 +7801,10 @@ class ProgramBuilder(tk.Toplevel):
             return
         sounds = self._sounds(refs)
         kgs = []
-        if mode == "kit":
-            for i, snd in enumerate(sounds[:92]):
-                n = 36 + i
+        if mode in ("kit", "phrases"):
+            first = 36 if mode == "kit" else 60
+            for i, snd in enumerate(sounds[:128 - first]):
+                n = first + i
                 kgs.append({"lo": n, "hi": n, "cents": 0, "semis": 0,
                             "zones": self._zones_for(snd, track=False)})   # kit: cada golpe suena a su tono
         elif mode == "chromatic":
@@ -7774,6 +7845,24 @@ class ProgramBuilder(tk.Toplevel):
                 self.cur = i
         if self.cur is not None:
             self.tv.selection_set(str(self.cur))
+
+    def fix_pitch(self, all_kgs=False):
+        """Tono fijo: las zonas suenan a su tono original en cualquier tecla (frases, loops, golpes)."""
+        kgs = self.kgs if all_kgs else ([self.kgs[self.cur]] if self.cur is not None else [])
+        if not kgs:
+            messagebox.showinfo("Programa", "Selecciona un keygroup (o pulsa con Mayús para todos).", parent=self)
+            return
+        for k in kgs:
+            for z in k["zones"]:
+                z["track"] = False
+                z["semis"] = 0
+        self._touch()
+        cur = self.cur
+        self.refresh()
+        if cur is not None and cur < len(self.kgs):
+            self.cur = cur
+            self.tv.selection_set(str(cur))
+            self._load_editor(self.kgs[cur])
 
     def new_kg(self):
         self.kgs.append({"lo": 60, "hi": 60, "cents": 0, "semis": 0, "zones": []})
