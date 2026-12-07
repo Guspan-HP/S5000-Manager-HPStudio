@@ -1,5 +1,10 @@
 # Cambios de S5000 Manager
 
+## 1.27.6 — 2026-12-08
+- Escuchar WAV/AKP del disco ya no prueba la descarga directa, que dejaba el S5000 con «USB Write Timeout.» en pantalla; va siempre por la RAM
+- El Explorador Akai también avisa antes de transferir un sample grande (transferir / dejarlo en el sampler / cancelar)
+- Las unidades «No disk» ya no muestran errores del sampler
+
 ## 1.27.5 — 2026-12-07
 - Programa AKP: al subir la nota baja por encima de la alta (o al revés) el keygroup se mueve entero en vez de ensancharse
 - Programa AKP: la fila que editas ya no salta de sitio en la tabla y el editor sigue mostrando el mismo keygroup

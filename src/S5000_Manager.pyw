@@ -561,6 +561,10 @@ _EXACT = {
 
 # Frases (se buscan dentro del texto; {0}, {1}... = partes variables)
 _PHRASES = [
+    ("{0}: unidad sin disco (nada que mostrar).", "{0}: drive with no disk (nothing to show)."),
+    ("{0}: (sin disco)", "{0}: (no disk)"),
+    ("'{0}' se queda en la memoria del Akai: escúchalo en la pestaña SAMPLER.", "'{0}' stays in the Akai memory: listen to it in the SAMPLER tab."),
+    ("Escucha de '{0}' cancelada.", "Preview of '{0}' cancelled."),
     # --- Conexion / log general ---
     ("Listo. Asegurate de tener cerrado S56K Editor o ak.Sys antes de pulsar Conectar.",
      "Ready. Make sure S56K Editor or ak.Sys is closed before pressing Connect."),
@@ -1349,6 +1353,10 @@ _EXACT_FR = {
 }
 
 _PHRASES_FR = [
+    ("{0}: unidad sin disco (nada que mostrar).", "{0} : lecteur sans disque (rien à afficher)."),
+    ("{0}: (sin disco)", "{0} : (pas de disque)"),
+    ("'{0}' se queda en la memoria del Akai: escúchalo en la pestaña SAMPLER.", "« {0} » reste dans la mémoire de l\'Akai : écoutez-le dans l\'onglet SAMPLER."),
+    ("Escucha de '{0}' cancelada.", "Écoute de « {0} » annulée."),
     ('  Cargado en la memoria del Akai en {0} s', "  Chargé dans la mémoire de l'Akai en {0} s"),
     ('Listo. Asegurate de tener cerrado S56K Editor o ak.Sys antes de pulsar Conectar.', "Prêt. Vérifiez que S56K Editor ou ak.Sys est fermé avant d'appuyer sur Connecter."),
     ('Puerto USB del Akai S5000 liberado.', "Port USB de l'Akai S5000 libéré."),
@@ -2329,7 +2337,7 @@ def usb_repair_windows():
 #  AUTORIA / AYUDA
 # ---------------------------------------------------------------------
 APP_VERSION = "v27"
-APP_BUILD = "1.27.5"   # lo actualiza build.py en cada compilacion del instalador
+APP_BUILD = "1.27.6"   # lo actualiza build.py en cada compilacion del instalador
 APP_AUTHOR = "Guspan"
 APP_STUDIO = "Habitaculo Perfecto Studios"
 APP_CONTACT = "Gustavo@com-3.es"
@@ -3759,7 +3767,9 @@ class AkaiS5000USB:
         """Descarga directa del archivo de la carpeta actual del disco (0x41), sin pasar por RAM."""
         is_prog = filename.lower().endswith(".akp")
         expected = b"APRG" if is_prog else (b"WAVE" if filename.lower().endswith(".wav") else None)
-        raw = self._usb_get_stream(bytes([0x41]) + encode_str(filename), f"disco '{filename}'", first_wait_ms=2000)
+        # el sampler lee todo el archivo del disco antes de contestar: hay que esperarle o
+        # abandona con «USB Write Timeout.»
+        raw = self._usb_get_stream(bytes([0x41]) + encode_str(filename), f"disco '{filename}'", first_wait_ms=30000)
         data = extract_riff(raw, expected) if expected else raw
         self._log(f"  Descarga directa de disco: OK, {len(data)} bytes")
         return data
@@ -3864,13 +3874,20 @@ class AkaiS5000USB:
             return self.download_ram_item(ram_index, is_program=is_prog, name=item)
 
         # 1) Descarga directa del disco (lo que hace ak.Sys / aksy).
-        #    Si el sampler no la soporta, se desactiva para el resto de la sesion.
-        if self.disk_get_ok is not False:
+        #    En el S5000 no sirve para WAV/AKP: el sampler lee el archivo del disco antes de contestar,
+        #    el PC deja de escuchar y el Akai se queda con «USB Write Timeout.» en pantalla, bloqueando
+        #    la orden siguiente. Para WAV/AKP se usa siempre la RAM (fiable); la directa queda solo
+        #    para otros tipos de archivo, que no se pueden cargar en RAM.
+        direct = not filename.lower().endswith((".wav", ".akp"))
+        if direct and self.disk_get_ok is not False:
             try:
                 data = self.download_disk_file(filename)
                 self.disk_get_ok = True
                 return data
             except Exception as ex:
+                # el Akai puede seguir intentando enviar: se le deja terminar antes de la orden siguiente
+                time.sleep(3)
+                self.drain_in(timeout=200)
                 self.recover_bus()
                 if self.disk_get_ok is None:
                     self.disk_get_ok = False
@@ -9910,9 +9927,12 @@ class AkaiExplorer(tk.Toplevel):
             return
         self._set_status(f"Descargando {name} para escuchar…")
 
+        def confirm(mb, t_load, t_xfer):   # sample grande: avisar antes de pasar minutos transfiriendo
+            return self.app._ask_ui(lambda: self.app._ask_big_preview(name, mb, t_load, t_xfer))
+
         def work():
             self.akai.nav_to(self.handle(loc[0]), loc[1])
-            return self.akai.download_from_disk_or_ram(name)
+            return self.akai.download_from_disk_or_ram(name, confirm=confirm)
 
         def done(data):
             self.app._cache_put(key, data)
@@ -9920,6 +9940,14 @@ class AkaiExplorer(tk.Toplevel):
             self._set_status(f"▶ {name}")
 
         def fail(ex):
+            if isinstance(ex, PreviewCancelled):
+                if ex.kept:
+                    self._set_status(f"'{name}' se queda en la memoria del Akai: escúchalo en la pestaña SAMPLER.")
+                    self.app._remote.request_redraw("SAMPLE")
+                    self.app.show_tab("sampler")
+                else:
+                    self._set_status(f"Escucha de '{name}' cancelada.")
+                return
             self.akai.recover_bus()
             messagebox.showerror("Error al escuchar", str(ex), parent=self)
 
@@ -12033,7 +12061,11 @@ class S5000ManagerApp(tk.Tk):
                 self.akai.open_folder("")
                 self.refresh_akai_view()
             except Exception as ex:
-                self.log(f"Error seleccionando disco {handle}: {ex}")
+                if str(self.disks[idx].get("name", "")).strip().lower().startswith("no disk"):
+                    self.log(f"{self.disks[idx]['name']}: unidad sin disco (nada que mostrar).")
+                    self.refresh_akai_view()
+                else:
+                    self.log(f"Error seleccionando disco {handle}: {ex}")
         else:
             self.refresh_akai_view()
 
@@ -12076,7 +12108,11 @@ class S5000ManagerApp(tk.Tk):
                 self.tree_ak.insert("", tk.END, text=f"📄 {fl}", values=(ext, disk["name"]), tags=("ak_file", fl))
             self.log(f"{disk['name']}: {len(folders)} carpetas, {len(files)} archivos.")
         except Exception as ex:
-            self.log(f"Error leyendo directorio en {disk['name']}: {ex}")
+            if str(disk.get("name", "")).strip().lower().startswith("no disk"):
+                self.lbl_ak_path.config(text=f"{disk['name']}: (sin disco)")
+                self.log(f"{disk['name']}: unidad sin disco (nada que mostrar).")
+            else:
+                self.log(f"Error leyendo directorio en {disk['name']}: {ex}")
 
     def _select_akai_items_by_names(self, names_to_select):
         """Resalta en el explorador derecho los archivos recien transferidos."""
