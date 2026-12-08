@@ -1,5 +1,10 @@
 # Cambios de S5000 Manager
 
+## 1.28.1 — 2026-12-08
+- Inspector: con un trozo seleccionado, el teclado MIDI toca solo la selección (en bucle mientras mantienes la tecla si «Reproducir con loop» está marcado); el Play de arriba sigue tocando el sample entero
+- CHOP: los trozos suenan en las teclas blancas desde C3 (C3, D3, E3, F3…); la lista muestra la tecla de cada trozo
+- La línea de reproducción ya no muestra tiempos negativos mientras arranca el sonido
+
 ## 1.28.0 — 2026-12-08
 - Nuevo botón «🔊 Audio»: elegir sistema de audio (ASIO, WASAPI, DirectSound, MME) y tarjeta para escuchar con muy poco retardo; flujo siempre abierto, sin archivos temporales
 - La línea de reproducción arranca teniendo en cuenta el retardo real de la tarjeta

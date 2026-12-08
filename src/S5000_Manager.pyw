@@ -179,6 +179,7 @@ def save_config(cfg: dict):
 
 # Textos completos (se traducen solo si el texto/linea coincide entero)
 _EXACT = {
+    'Tecla': 'Key',
     '🔊 Salida de audio del PC': '🔊 PC audio output',
     'Para elegir la tarjeta de sonido y usar ASIO hace falta el módulo «sounddevice».\nAhora se usa el reproductor sencillo de Windows (más latencia).': 'To choose the sound card and use ASIO, the «sounddevice» module is needed.\nThe simple Windows player is used for now (more latency).',
     '⬇ Instalar soporte de audio': '⬇ Install audio support',
@@ -294,7 +295,7 @@ _EXACT = {
     'Sample grande': 'Large sample',
     '▶ Transferir y escuchar': '▶ Transfer and listen',
     '🎹 Dejarlo en el sampler': '🎹 Leave it on the sampler',
-    'Clic en un trozo: escucharlo  ·  Botón derecho: cortar en ese punto  ·  Teclado MIDI: C3 = trozo 1, C#3 = trozo 2…': 'Click a slice: listen  ·  Right click: cut at that point  ·  MIDI keyboard: C3 = slice 1, C#3 = slice 2…',
+    'Clic en un trozo: escucharlo  ·  Botón derecho: cortar en ese punto  ·  Teclado MIDI (teclas blancas): C3 = trozo 1, D3 = trozo 2, E3 = trozo 3…': 'Click a slice: listen  ·  Right click: cut at that point  ·  MIDI keyboard (white keys): C3 = slice 1, D3 = slice 2, E3 = slice 3…',
     'ARCHIVOS': 'FILES',
     'Sin conectar': 'Not connected',
     'PANEL REMOTO DEL SAMPLER': 'SAMPLER REMOTE PANEL',
@@ -1016,6 +1017,7 @@ _PHRASES = [
 
 # Traducciones al frances (mismas claves en español que _EXACT / _PHRASES)
 _EXACT_FR = {
+    'Tecla': 'Touche',
     '🔊 Salida de audio del PC': '🔊 Sortie audio du PC',
     'Para elegir la tarjeta de sonido y usar ASIO hace falta el módulo «sounddevice».\nAhora se usa el reproductor sencillo de Windows (más latencia).': "Pour choisir la carte son et utiliser ASIO, le module « sounddevice » est nécessaire.\nLe lecteur simple de Windows est utilisé pour l'instant (plus de latence).",
     '⬇ Instalar soporte de audio': '⬇ Installer le support audio',
@@ -1130,7 +1132,7 @@ _EXACT_FR = {
     'Enter/Play: mantenlo pulsado para escuchar.\nTeclas del PC: flechas = cursor, Intro = Enter,\nEsc = Exit, RePág/AvPág = rueda.': 'Enter/Play : maintenez-la pour écouter.\nTouches du PC : flèches = curseur, Entrée = Enter,\nÉchap = Exit, PgPréc/PgSuiv = molette.',
     'El sampler no ha enviado la pantalla (reintentando…)': "Le sampler n'a pas envoyé l'écran (nouvel essai…)",
     'En directo': 'En direct',
-    'Clic en un trozo: escucharlo  ·  Botón derecho: cortar en ese punto  ·  Teclado MIDI: C3 = trozo 1, C#3 = trozo 2…': "Clic sur un morceau : l'écouter  ·  Clic droit : couper à cet endroit  ·  Clavier MIDI : C3 = morceau 1, C#3 = morceau 2…",
+    'Clic en un trozo: escucharlo  ·  Botón derecho: cortar en ese punto  ·  Teclado MIDI (teclas blancas): C3 = trozo 1, D3 = trozo 2, E3 = trozo 3…': "Clic sur un morceau : l'écouter  ·  Clic droit : couper à cet endroit  ·  Clavier MIDI (touches blanches) : C3 = morceau 1, D3 = morceau 2, E3 = morceau 3…",
     'ARCHIVOS': 'FICHIERS',
     'Sin conectar': 'Non connecté',
     'PANEL REMOTO DEL SAMPLER': 'PANNEAU À DISTANCE DU SAMPLER',
@@ -2441,7 +2443,7 @@ def usb_repair_windows():
 #  AUTORIA / AYUDA
 # ---------------------------------------------------------------------
 APP_VERSION = "v27"
-APP_BUILD = "1.28.0"   # lo actualiza build.py en cada compilacion del instalador
+APP_BUILD = "1.28.1"   # lo actualiza build.py en cada compilacion del instalador
 APP_AUTHOR = "Guspan"
 APP_STUDIO = "Habitaculo Perfecto Studios"
 APP_CONTACT = "Gustavo@com-3.es"
@@ -4287,7 +4289,7 @@ def run_playhead(app, cv, rate, f0, f1, frame_to_x, color="#ffffff", loop=None):
                 cv.delete("playhead")
                 return
             stats["n"] += 1
-            e = (time.time() - t0) * rate
+            e = max(0.0, (time.time() - t0) * rate)   # hasta que sale el sonido, quieta al principio
             if loop:
                 if e >= total:
                     cv.delete("playhead")
@@ -4596,8 +4598,22 @@ class FileInspector(tk.Toplevel):
             run_playhead(self.app, self.cv, info["rate"], a, b, self._fx, loop=loop_info)
 
     def _note_on(self, n, vel=127):
-        """Toca el WAV en la nota pulsada, transportado desde su nota raiz (como el sampler)."""
+        """Toca el WAV en la nota pulsada, transportado desde su nota raiz (como el sampler).
+        Si hay un trozo seleccionado, suena solo ese trozo (en bucle mientras se mantiene la tecla
+        si «Reproducir con loop» esta marcado); el Play de arriba sigue tocando el sample entero."""
         root = self.info.get("root") or 60
+        sel = getattr(self, "wsel", None)
+        if sel:
+            a, b = sel
+            if not hasattr(self, "_sel_chans") or self._sel_chans[0] != self.data:
+                self._sel_chans = (self.data, _wav_to_channels(self.data, self.info))
+            chans = [c[a:b] for c in self._sel_chans[1]]
+            lp = (0, b - a) if getattr(self.app, "loop_play", False) else None
+            wav = self.app.note_player.wav_at(("insp-sel", id(self), a, b, lp), chans, self.info["rate"],
+                                              root, n, vel, loop=lp)
+            head = (self.cv, self._fx, a, root) if hasattr(self, "cv") else None
+            self.app.note_player.play(self.name, wav, n, head=head)
+            return
         wav = self.app.note_player.wav_at(("insp", id(self)), self.data, self.info["rate"], root, n, vel)
         head = (self.cv, self._fx, 0, root) if hasattr(self, "cv") else None
         self.app.note_player.play(self.name, wav, n, head=head)
@@ -4834,11 +4850,27 @@ class ChopWindow(tk.Toplevel):
         self._midi_note = None
         midi_attach(self, self._midi)
 
-    CHOP_BASE_NOTE = 60   # C3 (nomenclatura Akai): el trozo 1; cada tecla siguiente, el trozo siguiente
+    CHOP_BASE_NOTE = 60   # C3 (nomenclatura Akai): el trozo 1; despues D3, E3, F3... (solo teclas blancas)
+    _WHITE = (0, 2, 4, 5, 7, 9, 11)
+
+    @classmethod
+    def slice_note(cls, i):
+        """Tecla del trozo i (0 = C3, 1 = D3, 2 = E3...)."""
+        return cls.CHOP_BASE_NOTE + 12 * (i // 7) + cls._WHITE[i % 7]
+
+    @classmethod
+    def note_slice(cls, n):
+        """Trozo que toca la tecla n (None si es negra o esta por debajo de C3)."""
+        d = n - cls.CHOP_BASE_NOTE
+        if d < 0 or d % 12 not in cls._WHITE:
+            return None
+        return 7 * (d // 12) + cls._WHITE.index(d % 12)
 
     def _midi(self, on, n, vel, ch):
-        """Teclado MIDI: cada tecla desde C3 toca un trozo, con su linea recorriendo la onda."""
-        i = n - self.CHOP_BASE_NOTE
+        """Teclado MIDI: las teclas blancas desde C3 tocan los trozos, con su linea recorriendo la onda."""
+        i = self.note_slice(n)
+        if i is None:
+            i = -1
         if on:
             if 0 <= i < len(self.segs):
                 self.sel = i
@@ -4874,7 +4906,7 @@ class ChopWindow(tk.Toplevel):
         self.cv.bind("<Button-1>", self._on_click)
         self.cv.bind("<Button-3>", self._on_right_click)
         tk.Label(self, text="Clic en un trozo: escucharlo  ·  Botón derecho: cortar en ese punto  ·  "
-                            "Teclado MIDI: C3 = trozo 1, C#3 = trozo 2…",
+                            "Teclado MIDI (teclas blancas): C3 = trozo 1, D3 = trozo 2, E3 = trozo 3…",
                  fg="#8b949e", bg=BG, font=("Segoe UI", 8)).pack(anchor="w", padx=14)
 
         prm = tk.Frame(self, bg=BG)
@@ -4905,8 +4937,8 @@ class ChopWindow(tk.Toplevel):
 
         mid = tk.Frame(self, bg=BG)
         mid.pack(fill=tk.BOTH, expand=True, padx=12, pady=4)
-        self.tv = ttk.Treeview(mid, columns=("n", "start", "end", "dur", "inc"), show="headings", height=8)
-        for col, txt, w, anc in (("n", "#", 50, "center"), ("start", "Inicio (s)", 110, "e"),
+        self.tv = ttk.Treeview(mid, columns=("n", "key", "start", "end", "dur", "inc"), show="headings", height=8)
+        for col, txt, w, anc in (("n", "#", 50, "center"), ("key", "Tecla", 60, "center"), ("start", "Inicio (s)", 110, "e"),
                                  ("end", "Fin (s)", 110, "e"), ("dur", "Duración (s)", 110, "e"),
                                  ("inc", "Guardar", 90, "center")):
             self.tv.heading(col, text=txt)
@@ -4969,7 +5001,8 @@ class ChopWindow(tk.Toplevel):
         for i, (s, e, inc) in enumerate(self.segs):
             if inc:
                 n += 1
-            self.tv.insert("", tk.END, iid=str(i), values=(f"{n:02d}" if inc else "—", f"{s / rate:.3f}",
+            self.tv.insert("", tk.END, iid=str(i), values=(f"{n:02d}" if inc else "—", note_name(self.slice_note(i)),
+                                                           f"{s / rate:.3f}",
                                                            f"{e / rate:.3f}", f"{(e - s) / rate:.3f}",
                                                            "✓" if inc else "✗"),
                            tags=() if inc else ("off",))
