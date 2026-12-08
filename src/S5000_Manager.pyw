@@ -62,6 +62,26 @@ try:
 except ImportError:
     winsound = None
 
+
+def _windows_fine_timer():
+    """Windows mide el tiempo por defecto en pasos de ~15,6 ms: los temporizadores de la interfaz
+    (linea de reproduccion, pantalla remota, parpadeos) iban a saltos. Los grabadores de pantalla
+    piden 1 ms para todo el sistema, por eso con ellos activados todo iba mas fluido. Lo pedimos
+    nosotros mientras el programa esta abierto (Windows lo deshace solo al cerrarlo)."""
+    if sys.platform != "win32":
+        return
+    try:
+        import ctypes
+        import atexit
+        winmm = ctypes.WinDLL("winmm")
+        if winmm.timeBeginPeriod(1) == 0:
+            atexit.register(winmm.timeEndPeriod, 1)
+    except Exception:
+        pass
+
+
+_windows_fine_timer()
+
 LOG_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "s5000_manager_error.log")
 
 
@@ -2351,7 +2371,7 @@ def usb_repair_windows():
 #  AUTORIA / AYUDA
 # ---------------------------------------------------------------------
 APP_VERSION = "v27"
-APP_BUILD = "1.27.7"   # lo actualiza build.py en cada compilacion del instalador
+APP_BUILD = "1.27.8"   # lo actualiza build.py en cada compilacion del instalador
 APP_AUTHOR = "Guspan"
 APP_STUDIO = "Habitaculo Perfecto Studios"
 APP_CONTACT = "Gustavo@com-3.es"

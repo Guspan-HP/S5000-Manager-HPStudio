@@ -1,5 +1,8 @@
 # Cambios de S5000 Manager
 
+## 1.27.8 — 2026-12-08
+- Windows: el programa pide al sistema temporizadores de 1 ms; la línea de reproducción, la pantalla remota y los avisos van fluidos sin necesidad de tener un grabador de pantalla abierto
+
 ## 1.27.7 — 2026-12-08
 - Línea de reproducción más fluida (se actualiza cada 15 ms y se mueve en vez de redibujarse)
 - Inspector: arrastrando sobre la onda se selecciona un trozo, que se puede reproducir una vez o en bucle (Espacio / Esc)
