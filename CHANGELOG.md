@@ -1,5 +1,9 @@
 # Cambios de S5000 Manager
 
+## 1.27.9 — 2026-12-08
+- Windows 11: el programa pide que no se le aplique el ahorro de energía (EcoQoS) ni se ignore su reloj de 1 ms, para que la reproducción vaya fluida sin grabador de pantalla
+- Si la línea de reproducción va por debajo de 40 actualizaciones/s, la consola lo indica junto al reloj de Windows
+
 ## 1.27.8 — 2026-12-08
 - Windows: el programa pide al sistema temporizadores de 1 ms; la línea de reproducción, la pantalla remota y los avisos van fluidos sin necesidad de tener un grabador de pantalla abierto
 

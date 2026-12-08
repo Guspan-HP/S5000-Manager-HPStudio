@@ -73,11 +73,39 @@ def _windows_fine_timer():
     try:
         import ctypes
         import atexit
+        from ctypes import wintypes
+        # Windows 11 puede ignorar la peticion de 1 ms de un proceso ("ahorro de energia" / EcoQoS)
+        # salvo que el proceso diga expresamente que la necesita: se desactiva ese ahorro para
+        # nosotros (velocidad de ejecucion y resolucion del reloj).
+        class _PPT(ctypes.Structure):
+            _fields_ = [("Version", wintypes.ULONG), ("ControlMask", wintypes.ULONG),
+                        ("StateMask", wintypes.ULONG)]
+        k32 = ctypes.WinDLL("kernel32", use_last_error=True)
+        k32.GetCurrentProcess.restype = wintypes.HANDLE
+        k32.SetProcessInformation.argtypes = [wintypes.HANDLE, ctypes.c_int, ctypes.c_void_p, wintypes.DWORD]
+        st = _PPT(1, 0x1 | 0x4, 0)   # EXECUTION_SPEED | IGNORE_TIMER_RESOLUTION, ambos desactivados
+        try:
+            k32.SetProcessInformation(k32.GetCurrentProcess(), 4, ctypes.byref(st), ctypes.sizeof(st))
+        except Exception:
+            pass
         winmm = ctypes.WinDLL("winmm")
         if winmm.timeBeginPeriod(1) == 0:
             atexit.register(winmm.timeEndPeriod, 1)
     except Exception:
         pass
+
+
+def windows_timer_ms():
+    """Resolucion actual del reloj de Windows en ms (None fuera de Windows o si no se puede leer)."""
+    if sys.platform != "win32":
+        return None
+    try:
+        import ctypes
+        mn, mx, cur = ctypes.c_ulong(), ctypes.c_ulong(), ctypes.c_ulong()
+        ctypes.WinDLL("ntdll").NtQueryTimerResolution(ctypes.byref(mn), ctypes.byref(mx), ctypes.byref(cur))
+        return cur.value / 10000.0
+    except Exception:
+        return None
 
 
 _windows_fine_timer()
@@ -587,6 +615,8 @@ _EXACT = {
 
 # Frases (se buscan dentro del texto; {0}, {1}... = partes variables)
 _PHRASES = [
+    ('  Línea de reproducción: {0} actualizaciones/s (reloj de Windows: {1} ms)', '  Playhead: {0} updates/s (Windows timer: {1} ms)'),
+    ('  Línea de reproducción: {0} actualizaciones/s', '  Playhead: {0} updates/s'),
     ('Selección {0}–{1} s ({2} s)', 'Selection {0}–{1} s ({2} s)'),
     ("{0}: unidad sin disco (nada que mostrar).", "{0}: drive with no disk (nothing to show)."),
     ("{0}: (sin disco)", "{0}: (no disk)"),
@@ -1386,6 +1416,8 @@ _EXACT_FR = {
 }
 
 _PHRASES_FR = [
+    ('  Línea de reproducción: {0} actualizaciones/s (reloj de Windows: {1} ms)', '  Tête de lecture : {0} mises à jour/s (horloge Windows : {1} ms)'),
+    ('  Línea de reproducción: {0} actualizaciones/s', '  Tête de lecture : {0} mises à jour/s'),
     ('Selección {0}–{1} s ({2} s)', 'Sélection {0}–{1} s ({2} s)'),
     ("{0}: unidad sin disco (nada que mostrar).", "{0} : lecteur sans disque (rien à afficher)."),
     ("{0}: (sin disco)", "{0} : (pas de disque)"),
@@ -2371,7 +2403,7 @@ def usb_repair_windows():
 #  AUTORIA / AYUDA
 # ---------------------------------------------------------------------
 APP_VERSION = "v27"
-APP_BUILD = "1.27.8"   # lo actualiza build.py en cada compilacion del instalador
+APP_BUILD = "1.27.9"   # lo actualiza build.py en cada compilacion del instalador
 APP_AUTHOR = "Guspan"
 APP_STUDIO = "Habitaculo Perfecto Studios"
 APP_CONTACT = "Gustavo@com-3.es"
@@ -4189,14 +4221,34 @@ def run_playhead(app, cv, rate, f0, f1, frame_to_x, color="#ffffff", loop=None):
         f0, ls, le_x, total = loop
 
     items = {}
+    stats = {"n": 0, "t": time.time(), "done": False}
+
+    def report():
+        # una vez por reproduccion: cuantas veces por segundo se ha movido la linea y el reloj de Windows
+        if stats["done"] or stats["n"] < 5:
+            return
+        stats["done"] = True
+        fps = stats["n"] / max(0.001, time.time() - stats["t"])
+        tm = windows_timer_ms()
+        try:
+            app.akai.trace_line("##", f"cabezal: {fps:.0f} act/s" + (f", reloj Windows {tm:.1f} ms" if tm else ""))
+            if fps < 40:
+                app.log(f"  Línea de reproducción: {fps:.0f} actualizaciones/s"
+                        + (f" (reloj de Windows: {tm:.1f} ms)" if tm else ""))
+        except Exception:
+            pass
 
     def tick():
         try:
             if not cv.winfo_exists():
                 return
+            if stats["n"] and time.time() - stats["t"] > 2:
+                report()
             if getattr(app, "_play_id", 0) != pid:
+                report()
                 cv.delete("playhead")
                 return
+            stats["n"] += 1
             e = (time.time() - t0) * rate
             if loop:
                 if e >= total:
