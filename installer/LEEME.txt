@@ -11,6 +11,7 @@ INSTALACIÓN
    - Se instala para tu usuario (no pide permisos de administrador) en
      %LOCALAPPDATA%\Programs\S5000 Manager
    - Instala las librerías USB (pyusb, libusb-package) incluidas en el instalador.
+   - Instala sounddevice para escuchar por ASIO/WASAPI con poco retardo (botón 🔊 Audio).
    - Crea el icono "S5000 Manager" en el Escritorio y en el menú Inicio.
 3. La tarjeta IB-S56USB debe usar el controlador WinUSB (si S56K Editor
    funciona en tu PC, ya está bien).

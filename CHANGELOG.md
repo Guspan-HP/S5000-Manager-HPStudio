@@ -1,5 +1,11 @@
 # Cambios de S5000 Manager
 
+## 1.28.0 — 2026-12-08
+- Nuevo botón «🔊 Audio»: elegir sistema de audio (ASIO, WASAPI, DirectSound, MME) y tarjeta para escuchar con muy poco retardo; flujo siempre abierto, sin archivos temporales
+- La línea de reproducción arranca teniendo en cuenta el retardo real de la tarjeta
+- Windows 11: sin ahorro de energía (EcoQoS) y reloj de 1 ms respetado
+- El instalador incluye sounddevice (con soporte ASIO); si falta, se puede instalar desde la ventana de audio
+
 ## 1.27.9 — 2026-12-08
 - Windows 11: el programa pide que no se le aplique el ahorro de energía (EcoQoS) ni se ignore su reloj de 1 ms, para que la reproducción vaya fluida sin grabador de pantalla
 - Si la línea de reproducción va por debajo de 40 actualizaciones/s, la consola lo indica junto al reloj de Windows

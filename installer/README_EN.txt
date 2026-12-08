@@ -11,6 +11,7 @@ INSTALLATION
    - It installs for your user (no administrator rights needed) in
      %LOCALAPPDATA%\Programs\S5000 Manager
    - It installs the USB libraries (pyusb, libusb-package) included in the installer.
+   - It installs sounddevice to listen through ASIO/WASAPI with low delay (🔊 Audio button).
    - It creates the "S5000 Manager" icon on the Desktop and in the Start menu.
 3. The IB-S56USB card must use the WinUSB driver (if S56K Editor works on your
    PC, it is already fine).

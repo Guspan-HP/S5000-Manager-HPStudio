@@ -15,6 +15,8 @@ import base64
 import tempfile
 import threading
 import queue
+import math
+import subprocess
 import functools
 import traceback
 from pathlib import Path
@@ -177,6 +179,23 @@ def save_config(cfg: dict):
 
 # Textos completos (se traducen solo si el texto/linea coincide entero)
 _EXACT = {
+    '🔊 Salida de audio del PC': '🔊 PC audio output',
+    'Para elegir la tarjeta de sonido y usar ASIO hace falta el módulo «sounddevice».\nAhora se usa el reproductor sencillo de Windows (más latencia).': 'To choose the sound card and use ASIO, the «sounddevice» module is needed.\nThe simple Windows player is used for now (more latency).',
+    '⬇ Instalar soporte de audio': '⬇ Install audio support',
+    'Sistema (driver):': 'System (driver):',
+    'Dispositivo:': 'Device:',
+    'Búfer (muestras):': 'Buffer (samples):',
+    'ASIO da la menor latencia (elige el driver de tu tarjeta, p. ej. «Focusrite USB ASIO»).\nCon ASIO otros programas no pueden usar la tarjeta a la vez: si la usa Reason o un DAW, elige WASAPI.\nBúfer más pequeño = menos retardo; si se oyen chasquidos, súbelo.': "ASIO gives the lowest latency (choose your card's driver, e.g. «Focusrite USB ASIO»).\nWith ASIO other programs cannot use the card at the same time: if Reason or a DAW is using it, choose WASAPI.\nSmaller buffer = less delay; if you hear clicks, raise it.",
+    '▶ Probar': '▶ Test',
+    'Configuración de audio': 'Audio settings',
+    'Windows (sencillo)': 'Windows (simple)',
+    '(dispositivo predeterminado)': '(default device)',
+    'Guardado.': 'Saved.',
+    'Guardado. Pulsa «Probar» para oírlo.': 'Saved. Press «Test» to hear it.',
+    'retardo de salida': 'output delay',
+    'Instalando sounddevice… (necesita Internet, tarda unos segundos)': 'Installing sounddevice… (needs Internet, takes a few seconds)',
+    'Instalado. Cierra y vuelve a abrir S5000 Manager para elegir la tarjeta.': 'Installed. Close and reopen S5000 Manager to choose the card.',
+    'Elegir la tarjeta de sonido y el driver (ASIO, WASAPI…) para escuchar con menos retardo': 'Choose the sound card and driver (ASIO, WASAPI…) to listen with less delay',
     'Clic: reproducir desde ese punto  ·  Arrastrar: seleccionar un trozo': 'Click: play from that point  ·  Drag: select a section',
     '▶ Una vez': '▶ Once',
     '🔁 En bucle': '🔁 Loop',
@@ -615,6 +634,7 @@ _EXACT = {
 
 # Frases (se buscan dentro del texto; {0}, {1}... = partes variables)
 _PHRASES = [
+    ('Audio ({0}): {1}; se usa el reproductor de Windows.', 'Audio ({0}): {1}; using the Windows player.'),
     ('  Línea de reproducción: {0} actualizaciones/s (reloj de Windows: {1} ms)', '  Playhead: {0} updates/s (Windows timer: {1} ms)'),
     ('  Línea de reproducción: {0} actualizaciones/s', '  Playhead: {0} updates/s'),
     ('Selección {0}–{1} s ({2} s)', 'Selection {0}–{1} s ({2} s)'),
@@ -996,6 +1016,23 @@ _PHRASES = [
 
 # Traducciones al frances (mismas claves en español que _EXACT / _PHRASES)
 _EXACT_FR = {
+    '🔊 Salida de audio del PC': '🔊 Sortie audio du PC',
+    'Para elegir la tarjeta de sonido y usar ASIO hace falta el módulo «sounddevice».\nAhora se usa el reproductor sencillo de Windows (más latencia).': "Pour choisir la carte son et utiliser ASIO, le module « sounddevice » est nécessaire.\nLe lecteur simple de Windows est utilisé pour l'instant (plus de latence).",
+    '⬇ Instalar soporte de audio': '⬇ Installer le support audio',
+    'Sistema (driver):': 'Système (pilote) :',
+    'Dispositivo:': 'Périphérique :',
+    'Búfer (muestras):': 'Tampon (échantillons) :',
+    'ASIO da la menor latencia (elige el driver de tu tarjeta, p. ej. «Focusrite USB ASIO»).\nCon ASIO otros programas no pueden usar la tarjeta a la vez: si la usa Reason o un DAW, elige WASAPI.\nBúfer más pequeño = menos retardo; si se oyen chasquidos, súbelo.': "ASIO donne la latence la plus faible (choisissez le pilote de votre carte, p. ex. « Focusrite USB ASIO »).\nAvec ASIO, les autres programmes ne peuvent pas utiliser la carte en même temps : si Reason ou une STAN l'utilise, choisissez WASAPI.\nTampon plus petit = moins de retard ; si vous entendez des clics, augmentez-le.",
+    '▶ Probar': '▶ Tester',
+    'Configuración de audio': 'Réglages audio',
+    'Windows (sencillo)': 'Windows (simple)',
+    '(dispositivo predeterminado)': '(périphérique par défaut)',
+    'Guardado.': 'Enregistré.',
+    'Guardado. Pulsa «Probar» para oírlo.': "Enregistré. Appuyez sur « Tester » pour l'entendre.",
+    'retardo de salida': 'retard de sortie',
+    'Instalando sounddevice… (necesita Internet, tarda unos segundos)': 'Installation de sounddevice… (nécessite Internet, quelques secondes)',
+    'Instalado. Cierra y vuelve a abrir S5000 Manager para elegir la tarjeta.': 'Installé. Fermez et rouvrez S5000 Manager pour choisir la carte.',
+    'Elegir la tarjeta de sonido y el driver (ASIO, WASAPI…) para escuchar con menos retardo': 'Choisir la carte son et le pilote (ASIO, WASAPI…) pour écouter avec moins de retard',
     'Clic: reproducir desde ese punto  ·  Arrastrar: seleccionar un trozo': 'Clic : jouer à partir de ce point  ·  Glisser : sélectionner un passage',
     '▶ Una vez': '▶ Une fois',
     '🔁 En bucle': '🔁 En boucle',
@@ -1416,6 +1453,7 @@ _EXACT_FR = {
 }
 
 _PHRASES_FR = [
+    ('Audio ({0}): {1}; se usa el reproductor de Windows.', 'Audio ({0}) : {1} ; le lecteur de Windows est utilisé.'),
     ('  Línea de reproducción: {0} actualizaciones/s (reloj de Windows: {1} ms)', '  Tête de lecture : {0} mises à jour/s (horloge Windows : {1} ms)'),
     ('  Línea de reproducción: {0} actualizaciones/s', '  Tête de lecture : {0} mises à jour/s'),
     ('Selección {0}–{1} s ({2} s)', 'Sélection {0}–{1} s ({2} s)'),
@@ -2403,7 +2441,7 @@ def usb_repair_windows():
 #  AUTORIA / AYUDA
 # ---------------------------------------------------------------------
 APP_VERSION = "v27"
-APP_BUILD = "1.27.9"   # lo actualiza build.py en cada compilacion del instalador
+APP_BUILD = "1.28.0"   # lo actualiza build.py en cada compilacion del instalador
 APP_AUTHOR = "Guspan"
 APP_STUDIO = "Habitaculo Perfecto Studios"
 APP_CONTACT = "Gustavo@com-3.es"
@@ -6891,6 +6929,354 @@ class MidiSettings(tk.Toplevel):
                         fg="#3fb950" if self.app.midi.port_name else "#8b949e")
 
 
+# =====================================================================
+#  SALIDA DE AUDIO DE BAJA LATENCIA (ASIO / WASAPI / DirectSound / MME)
+# =====================================================================
+_SD_MODULE = None
+_SD_ERROR = None
+
+
+def _load_sounddevice():
+    """Carga sounddevice (PortAudio) con la DLL que incluye ASIO. None si no esta instalado."""
+    global _SD_MODULE, _SD_ERROR
+    if _SD_MODULE is not None or _SD_ERROR is not None:
+        return _SD_MODULE
+    try:
+        os.environ.setdefault("SD_ENABLE_ASIO", "1")
+        import sounddevice as _sd
+        _SD_MODULE = _sd
+    except Exception as ex:     # no instalado, o PortAudio no encontrado
+        _SD_ERROR = str(ex)
+    return _SD_MODULE
+
+
+AUDIO_WINDOWS = "Windows (sencillo)"
+AUDIO_BLOCKS = (64, 128, 256, 512, 1024, 2048)
+
+
+class AudioEngine:
+    """Reproductor con un flujo de audio siempre abierto en el dispositivo elegido: al pulsar una
+    tecla el sonido sale en lo que dura un bufer (unos ms con ASIO) en vez de los 100-300 ms que
+    tarda Windows en abrir un archivo. Sin sounddevice o con «Windows (sencillo)» se usa winsound."""
+
+    def __init__(self, app):
+        self.app = app
+        cfg = load_config().get("audio") or {}
+        self.api = cfg.get("api", AUDIO_WINDOWS)
+        self.device = cfg.get("device", "")
+        self.block = int(cfg.get("block", 256))
+        self.stream = None
+        self.rate = None
+        self._st = None          # [bytes de audio estereo int16, posicion en bytes]
+        self.last_error = ""
+
+    # ------------------------------------------------------------ dispositivos
+    @staticmethod
+    def available():
+        return _load_sounddevice() is not None
+
+    @staticmethod
+    def missing_reason():
+        _load_sounddevice()
+        return _SD_ERROR or ""
+
+    @staticmethod
+    def host_apis():
+        sd = _load_sounddevice()
+        if not sd:
+            return []
+        out = []
+        for i, h in enumerate(sd.query_hostapis()):
+            if any(sd.query_devices(d)["max_output_channels"] > 0 for d in h["devices"]):
+                out.append(h["name"])
+        # ASIO primero: es el de menor latencia
+        return sorted(out, key=lambda n: (0 if "ASIO" in n else 1 if "WASAPI" in n else 2, n))
+
+    @staticmethod
+    def devices(api):
+        sd = _load_sounddevice()
+        if not sd:
+            return []
+        for h in sd.query_hostapis():
+            if h["name"] == api:
+                return [sd.query_devices(d)["name"] for d in h["devices"]
+                        if sd.query_devices(d)["max_output_channels"] > 0]
+        return []
+
+    def active(self):
+        return self.api != AUDIO_WINDOWS and self.available()
+
+    def configure(self, api, device, block):
+        self.close()
+        self.api, self.device, self.block = api, device, int(block)
+        cfg = load_config()
+        cfg["audio"] = {"api": api, "device": device, "block": self.block}
+        save_config(cfg)
+
+    def _device_index(self):
+        sd = _load_sounddevice()
+        for h in sd.query_hostapis():
+            if h["name"] == self.api:
+                outs = [d for d in h["devices"] if sd.query_devices(d)["max_output_channels"] > 0]
+                for d in outs:
+                    if sd.query_devices(d)["name"] == self.device:
+                        return d
+                if h["default_output_device"] >= 0:
+                    return h["default_output_device"]
+                if outs:
+                    return outs[0]
+        raise RuntimeError(f"No se encuentra el dispositivo de audio «{self.device}» ({self.api}).")
+
+    # ------------------------------------------------------------ flujo
+    def _callback(self, outdata, frames, time_info, status):
+        n = frames * 4
+        st = self._st
+        if st is None:
+            outdata[:] = b"\x00" * n
+            return
+        buf, pos = st
+        chunk = buf[pos:pos + n]
+        st[1] = pos + len(chunk)
+        if len(chunk) < n:
+            chunk = bytes(chunk) + b"\x00" * (n - len(chunk))
+            if self._st is st:
+                self._st = None
+        outdata[:] = chunk
+
+    def _open(self, rate):
+        sd = _load_sounddevice()
+        dev = self._device_index()
+        extra = None
+        if "WASAPI" in self.api and hasattr(sd, "WasapiSettings"):
+            try:
+                extra = sd.WasapiSettings(auto_convert=True)   # admite la frecuencia del sample
+            except TypeError:
+                extra = None
+        s = sd.RawOutputStream(samplerate=rate, blocksize=self.block, device=dev, channels=2, dtype="int16",
+                               latency="low", callback=self._callback, extra_settings=extra)
+        s.start()
+        self.stream, self.rate = s, rate
+
+    def close(self):
+        self._st = None
+        s, self.stream = self.stream, None
+        if s is not None:
+            try:
+                s.stop()
+                s.close()
+            except Exception:
+                pass
+
+    def latency_s(self):
+        try:
+            return float(self.stream.latency) if self.stream else 0.0
+        except Exception:
+            return 0.0
+
+    def stop(self):
+        self._st = None
+
+    @staticmethod
+    def _stereo16(data):
+        """(bytes estereo int16, frecuencia) a partir de un WAV."""
+        info = wav_info(data)
+        if not info.get("ok"):
+            raise InvalidAudioData("WAV no valido")
+        rate, ch = info["rate"], info["channels"]
+        if info.get("bits") == 16 and info.get("tag") in (1, 0xFFFE) and ch in (1, 2):
+            raw = data[info["data_off"]:info["data_off"] + info["frames"] * info["align"]]
+            a = _array.array("h")
+            a.frombytes(raw[:len(raw) // 2 * 2])
+        else:
+            chans = _wav_to_channels(data, info)[:2]
+            w = _channels_to_wav(chans, rate, 16, 1)
+            wi = wav_info(w)
+            a = _array.array("h")
+            a.frombytes(w[wi["data_off"]:wi["data_off"] + wi["frames"] * wi["align"]])
+            ch = len(chans)
+        if sys.byteorder == "big":
+            a.byteswap()
+        if ch == 1:
+            st = _array.array("h", bytes(len(a) * 4))
+            st[0::2] = a
+            st[1::2] = a
+            a = st
+        if sys.byteorder == "big":
+            a.byteswap()
+        return a.tobytes(), rate
+
+    @staticmethod
+    def _resample_stereo(pcm, src, dst):
+        a = _array.array("h")
+        a.frombytes(pcm)
+        L = _array.array("f", [v / 32768 for v in a[0::2]])
+        R = _array.array("f", [v / 32768 for v in a[1::2]])
+        r = dst / src
+        w = _channels_to_wav([fx_resample(L, 1 / r), fx_resample(R, 1 / r)], dst, 16, 1)
+        wi = wav_info(w)
+        return w[wi["data_off"]:wi["data_off"] + wi["frames"] * wi["align"]]
+
+    def play(self, data):
+        """Reproduce un WAV. Devuelve el retardo de salida en segundos (para la linea de reproduccion)."""
+        pcm, rate = self._stereo16(data)
+        if self.stream is None or self.rate != rate:
+            self.close()
+            try:
+                self._open(rate)
+            except Exception as ex:
+                # el dispositivo no admite esa frecuencia: se abre a la suya y se convierte el sonido
+                self.last_error = str(ex)
+                if self.stream is None:
+                    sd = _load_sounddevice()
+                    dev_rate = int(sd.query_devices(self._device_index())["default_samplerate"])
+                    self._open(dev_rate)
+        if self.rate != rate:
+            pcm = self._resample_stereo(pcm, rate, self.rate)
+        self._st = [memoryview(pcm), 0]
+        return self.latency_s()
+
+    def test_tone(self):
+        rate = 44100
+        n = int(rate * 0.35)
+        tone = _array.array("f", [0.3 * math.sin(2 * math.pi * 880 * i / rate) * min(1, (n - i) / 2000, i / 200)
+                                  for i in range(n)])
+        return self.play(_channels_to_wav([tone], rate, 16, 1))
+
+
+class AudioSettings(tk.Toplevel):
+    """Elegir por donde suena el PC: sistema de audio (ASIO, WASAPI...), dispositivo y bufer."""
+
+    def __init__(self, app):
+        super().__init__(app)
+        apply_app_icon(self)
+        self.app = app
+        self.eng = app.audio
+        self.title(tr("Configuración de audio"))
+        self.configure(bg="#181c24")
+        self.resizable(False, False)
+        self.transient(app)
+        frm = tk.Frame(self, bg="#181c24")
+        frm.pack(padx=18, pady=14)
+        tk.Label(frm, text="🔊 Salida de audio del PC", fg="#58a6ff", bg="#181c24",
+                 font=("Segoe UI", 11, "bold")).grid(row=0, column=0, columnspan=2, sticky="w")
+        if not self.eng.available():
+            tk.Label(frm, text="Para elegir la tarjeta de sonido y usar ASIO hace falta el módulo «sounddevice».\n"
+                               "Ahora se usa el reproductor sencillo de Windows (más latencia).",
+                     fg="#d29922", bg="#181c24", justify=tk.LEFT).grid(row=1, column=0, columnspan=2, sticky="w", pady=8)
+            self.btn_inst = tk.Button(frm, text="⬇ Instalar soporte de audio", command=self._install,
+                                      bg="#1f6feb", fg="white", relief=tk.FLAT, padx=10)
+            self.btn_inst.grid(row=2, column=0, sticky="w")
+            self.lbl = tk.Label(frm, text="", fg="#8b949e", bg="#181c24", font=("Segoe UI", 9), wraplength=440,
+                                justify=tk.LEFT)
+            self.lbl.grid(row=3, column=0, columnspan=2, sticky="w", pady=(8, 0))
+            tk.Button(self, text="Cerrar", command=self.destroy, bg="#2b3242", fg="white", relief=tk.FLAT,
+                      padx=10).pack(side=tk.RIGHT, padx=10, pady=8)
+            return
+        apis = [AUDIO_WINDOWS] + self.eng.host_apis()
+        tk.Label(frm, text="Sistema (driver):", fg="#e6edf3", bg="#181c24").grid(row=1, column=0, sticky="w", pady=6)
+        self.cmb_api = ttk.Combobox(frm, state="readonly", width=38, values=[tr(a) for a in apis])
+        self._apis = apis
+        self.cmb_api.current(apis.index(self.eng.api) if self.eng.api in apis else 0)
+        self.cmb_api.grid(row=1, column=1, padx=8, sticky="w")
+        self.cmb_api.bind("<<ComboboxSelected>>", lambda e: self._fill_devices())
+        tk.Label(frm, text="Dispositivo:", fg="#e6edf3", bg="#181c24").grid(row=2, column=0, sticky="w", pady=6)
+        self.cmb_dev = ttk.Combobox(frm, state="readonly", width=38)
+        self.cmb_dev.grid(row=2, column=1, padx=8, sticky="w")
+        tk.Label(frm, text="Búfer (muestras):", fg="#e6edf3", bg="#181c24").grid(row=3, column=0, sticky="w", pady=6)
+        self.cmb_blk = ttk.Combobox(frm, state="readonly", width=8, values=[str(b) for b in AUDIO_BLOCKS])
+        self.cmb_blk.set(str(self.eng.block))
+        self.cmb_blk.grid(row=3, column=1, padx=8, sticky="w")
+        tk.Label(frm, text="ASIO da la menor latencia (elige el driver de tu tarjeta, p. ej. «Focusrite USB ASIO»).\n"
+                           "Con ASIO otros programas no pueden usar la tarjeta a la vez: si la usa Reason o un DAW, "
+                           "elige WASAPI.\nBúfer más pequeño = menos retardo; si se oyen chasquidos, súbelo.",
+                 fg="#8b949e", bg="#181c24", font=("Segoe UI", 8), justify=tk.LEFT).grid(row=4, column=0,
+                                                                                       columnspan=2, sticky="w")
+        self.lbl = tk.Label(frm, text="", fg="#3fb950", bg="#181c24", font=("Segoe UI", 9), wraplength=460,
+                            justify=tk.LEFT)
+        self.lbl.grid(row=5, column=0, columnspan=2, sticky="w", pady=(8, 0))
+        self._fill_devices()
+        bot = tk.Frame(self, bg="#11151c")
+        bot.pack(fill=tk.X)
+        tk.Button(bot, text="▶ Probar", command=self.test, bg="#2b3242", fg="white", relief=tk.FLAT,
+                  padx=10).pack(side=tk.LEFT, padx=10, pady=8)
+        tk.Button(bot, text="Cerrar", command=self.destroy, bg="#2b3242", fg="white", relief=tk.FLAT,
+                  padx=10).pack(side=tk.RIGHT, padx=10, pady=8)
+        tk.Button(bot, text="Aplicar", command=self.apply, bg="#2ea043", fg="white", relief=tk.FLAT,
+                  padx=12, font=("Segoe UI", 9, "bold")).pack(side=tk.RIGHT)
+
+    def _api(self):
+        i = self.cmb_api.current()
+        return self._apis[i] if i >= 0 else AUDIO_WINDOWS
+
+    def _fill_devices(self):
+        api = self._api()
+        if api == AUDIO_WINDOWS:
+            self.cmb_dev.config(values=[tr("(dispositivo predeterminado)")], state=tk.DISABLED)
+            self.cmb_dev.current(0)
+            self.cmb_blk.config(state=tk.DISABLED)
+            return
+        devs = self.eng.devices(api)
+        self.cmb_dev.config(values=devs, state="readonly")
+        self.cmb_blk.config(state="readonly")
+        if self.eng.device in devs and api == self.eng.api:
+            self.cmb_dev.set(self.eng.device)
+        elif devs:
+            self.cmb_dev.current(0)
+
+    def apply(self):
+        api = self._api()
+        dev = self.cmb_dev.get() if api != AUDIO_WINDOWS else ""
+        self.app.stop_audio()
+        self.eng.configure(api, dev, int(self.cmb_blk.get() or 256))
+        self.app._update_audio_button()
+        self.lbl.config(text=tr("Guardado.") if api == AUDIO_WINDOWS else tr("Guardado. Pulsa «Probar» para oírlo."),
+                        fg="#3fb950")
+
+    def test(self):
+        self.apply()
+        if not self.eng.active():
+            self.app._play_preview_bytes("Prueba", _channels_to_wav(
+                [_array.array("f", [0.3 * math.sin(2 * math.pi * 880 * i / 44100) for i in range(15000)])],
+                44100, 16, 1), src="", loop=False)
+            return
+        try:
+            lat = self.eng.test_tone()
+            self.lbl.config(text=f"✓ {self.eng.api} · {self.eng.rate} Hz · "
+                                 f"{tr('retardo de salida')} {lat * 1000:.1f} ms", fg="#3fb950")
+        except Exception as ex:
+            self.lbl.config(text=f"✗ {ex}", fg="#f85149")
+
+    def _install(self):
+        self.btn_inst.config(state=tk.DISABLED)
+        self.lbl.config(text=tr("Instalando sounddevice… (necesita Internet, tarda unos segundos)"), fg="#8b949e")
+        py = sys.executable
+        if py.lower().endswith("pythonw.exe"):
+            py = py[:-len("pythonw.exe")] + "python.exe"
+
+        def work():
+            flags = 0x08000000 if sys.platform == "win32" else 0   # sin ventana negra
+            r = subprocess.run([py, "-m", "pip", "install", "--disable-pip-version-check", "sounddevice"],
+                               capture_output=True, text=True, creationflags=flags)
+            return r.returncode, (r.stdout + r.stderr)[-400:]
+
+        def done(res):
+            code, out = res
+            if code == 0:
+                self.lbl.config(text=tr("Instalado. Cierra y vuelve a abrir S5000 Manager para elegir la tarjeta."),
+                                fg="#3fb950")
+            else:
+                self.lbl.config(text=f"✗ {out}", fg="#f85149")
+                self.btn_inst.config(state=tk.NORMAL)
+
+        def run():
+            try:
+                res = work()
+            except Exception as ex:
+                res = (1, str(ex))
+            self.after(0, lambda: done(res) if self.winfo_exists() else None)
+        threading.Thread(target=run, daemon=True).start()
+
+
 class NotePlayer:
     """Toca un WAV transportado a una nota (como el sampler), con cache para responder rapido."""
 
@@ -10554,6 +10940,7 @@ class S5000ManagerApp(tk.Tk):
         self.midi_listeners, self.midi_monitors = [], []
         self._midi_focus = None
         self.note_player = NotePlayer(self)
+        self.audio = AudioEngine(self)
         self.zone_renderer = ZoneRenderer()
 
         self._build_ui()
@@ -10625,6 +11012,17 @@ class S5000ManagerApp(tk.Tk):
             b.config(text=f"🎹 MIDI: {self.midi.port_name[:18]}" if self.midi.port_name else "🎹 MIDI",
                      bg="#238636" if self.midi.port_name else "#2b3242")
 
+    def _update_audio_button(self):
+        b = getattr(self, "btn_audio", None)
+        if b is None:
+            return
+        a = self.audio
+        if a.active():
+            short = a.api.replace("Windows ", "")
+            b.config(text=f"🔊 {short}", bg="#1f6feb")
+        else:
+            b.config(text="🔊 Audio", bg="#2b3242")
+
     def _on_close(self):
         try:
             if self.state() == "normal":
@@ -10637,6 +11035,10 @@ class S5000ManagerApp(tk.Tk):
         if rem is not None:
             rem.close()
         self.midi.close()
+        try:
+            self.audio.close()
+        except Exception:
+            pass
         self.akai.stop_trace()
         exp = getattr(self, "_explorer", None)
         if exp is not None and exp.winfo_exists():
@@ -10861,6 +11263,11 @@ class S5000ManagerApp(tk.Tk):
         self.btn_midi.pack(side=tk.RIGHT, padx=(0, 8))
         Tooltip(self.btn_midi, "Elegir el teclado MIDI de entrada")
         self.after(50, self._update_midi_button)
+        self.btn_audio = tk.Button(footer, text="🔊 Audio", command=lambda: AudioSettings(self), bg="#2b3242",
+                                   fg="white", relief=tk.FLAT, padx=8, font=("Segoe UI", 9))
+        self.btn_audio.pack(side=tk.RIGHT, padx=(0, 8))
+        Tooltip(self.btn_audio, "Elegir la tarjeta de sonido y el driver (ASIO, WASAPI…) para escuchar con menos retardo")
+        self.after(60, self._update_audio_button)
         tk.Button(footer, text="❓ Ayuda", command=self.show_help, bg="#58a6ff", fg="black", relief=tk.FLAT,
                   padx=10, font=("Segoe UI", 9, "bold")).pack(side=tk.RIGHT, padx=(0, 14))
         if sys.platform == "win32":
@@ -11226,6 +11633,9 @@ class S5000ManagerApp(tk.Tk):
     # --- Reproductor de Audio WAV (PC y AKAI) ---
     def stop_audio(self):
         self._play_id = getattr(self, "_play_id", 0) + 1  # detiene los cabezales visuales
+        audio = getattr(self, "audio", None)
+        if audio is not None:
+            audio.stop()
         if winsound is not None:
             try:
                 # SND_PURGE se ignora en Windows modernos; PlaySound(None, 0) detiene el sonido async
@@ -11233,8 +11643,10 @@ class S5000ManagerApp(tk.Tk):
             except Exception:
                 pass
 
-    def _play_wav_file(self, filepath: str, label: str, _internal: bool = False):
-        if winsound is None:
+    def _play_wav_file(self, filepath: str, label: str, _internal: bool = False, data: bytes = None):
+        audio = getattr(self, "audio", None)
+        use_engine = audio is not None and audio.active()
+        if winsound is None and not use_engine:
             messagebox.showwarning("Audio no disponible", "El reproductor integrado requiere Windows (modulo winsound).")
             return
         if not _internal:
@@ -11248,6 +11660,29 @@ class S5000ManagerApp(tk.Tk):
                             return self._play_preview_bytes(label, d, src="")
                 except OSError:
                     pass
+        if use_engine:
+            self.stop_audio()
+            try:
+                if data is None:
+                    with open(filepath, "rb") as f:
+                        data = f.read()
+                lat = audio.play(data)
+                self._play_id = getattr(self, "_play_id", 0) + 1
+                self._play_t0 = time.time() + lat   # la linea arranca cuando el sonido sale de verdad
+                self.log(f"▶ Reproduciendo: {label}")
+                return
+            except Exception as ex:
+                self.log(f"Audio ({audio.api}): {ex}; se usa el reproductor de Windows.")
+                audio.close()
+                if winsound is None:
+                    return
+                if data is not None and not filepath:
+                    filepath = self._preview_tmp_file
+                    try:
+                        with open(filepath, "wb") as f:
+                            f.write(data)
+                    except OSError:
+                        return
         self.stop_audio()
         try:
             with open(filepath, "rb") as f:
@@ -11377,6 +11812,10 @@ class S5000ManagerApp(tk.Tk):
             if r:
                 data, self._play_loop_info = r
                 name = f"{name} 🔁"
+        audio = getattr(self, "audio", None)
+        if audio is not None and audio.active():   # sin archivo temporal: directo a la tarjeta
+            self._play_wav_file("", f"{name} ({src})" if src else name, _internal=True, data=data)
+            return
         # Alternar entre dos temporales para no chocar con un archivo aun bloqueado por Windows
         self._preview_toggle = not getattr(self, "_preview_toggle", False)
         tmp = self._preview_tmp_file.replace(".wav", "_b.wav") if self._preview_toggle else self._preview_tmp_file

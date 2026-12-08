@@ -167,6 +167,13 @@ Section "S5000 Manager" SecMain
         MessageBox MB_OK|MB_ICONEXCLAMATION "$(TXT_LIBSFAIL)"
       ${EndIf}
     ${EndIf}
+    ; Audio de baja latencia (ASIO/WASAPI): opcional, si falla se usa el reproductor de Windows
+    nsExec::ExecToLog '$PYCMD -m pip install --disable-pip-version-check --no-index --find-links "$INSTDIR\wheels" sounddevice'
+    Pop $0
+    ${If} $0 != 0
+      nsExec::ExecToLog '$PYCMD -m pip install --disable-pip-version-check sounddevice'
+      Pop $0
+    ${EndIf}
   ${EndIf}
 
   ; --- Accesos directos (Escritorio y menu Inicio) ---
