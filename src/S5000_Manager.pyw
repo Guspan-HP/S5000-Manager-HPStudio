@@ -129,6 +129,12 @@ def save_config(cfg: dict):
 
 # Textos completos (se traducen solo si el texto/linea coincide entero)
 _EXACT = {
+    'Clic: reproducir desde ese punto  ·  Arrastrar: seleccionar un trozo': 'Click: play from that point  ·  Drag: select a section',
+    '▶ Una vez': '▶ Once',
+    '🔁 En bucle': '🔁 Loop',
+    'Reproduce la selección una vez (Espacio)': 'Plays the selection once (Space)',
+    'Repite la selección hasta pulsar Stop (Esc quita la selección)': 'Repeats the selection until you press Stop (Esc clears the selection)',
+    'Sin selección: el loop del sample se repite como en el sampler. Con una selección: la selección se repite en bucle hasta pulsar Stop.': 'No selection: the sample loop repeats like on the sampler. With a selection: the selection loops until you press Stop.',
     '⚠ keygroups solapados en {0}': '⚠ overlapping keygroups at {0}',
     'Frases / loops: una nota por sample a su tono original (desde C3)': 'Phrases / loops: one note per sample at its original pitch (from C3)',
     '⊙ Tono original': '⊙ Original pitch',
@@ -561,6 +567,7 @@ _EXACT = {
 
 # Frases (se buscan dentro del texto; {0}, {1}... = partes variables)
 _PHRASES = [
+    ('Selección {0}–{1} s ({2} s)', 'Selection {0}–{1} s ({2} s)'),
     ("{0}: unidad sin disco (nada que mostrar).", "{0}: drive with no disk (nothing to show)."),
     ("{0}: (sin disco)", "{0}: (no disk)"),
     ("'{0}' se queda en la memoria del Akai: escúchalo en la pestaña SAMPLER.", "'{0}' stays in the Akai memory: listen to it in the SAMPLER tab."),
@@ -939,6 +946,12 @@ _PHRASES = [
 
 # Traducciones al frances (mismas claves en español que _EXACT / _PHRASES)
 _EXACT_FR = {
+    'Clic: reproducir desde ese punto  ·  Arrastrar: seleccionar un trozo': 'Clic : jouer à partir de ce point  ·  Glisser : sélectionner un passage',
+    '▶ Una vez': '▶ Une fois',
+    '🔁 En bucle': '🔁 En boucle',
+    'Reproduce la selección una vez (Espacio)': 'Joue la sélection une fois (Espace)',
+    'Repite la selección hasta pulsar Stop (Esc quita la selección)': "Répète la sélection jusqu'à Stop (Échap efface la sélection)",
+    'Sin selección: el loop del sample se repite como en el sampler. Con una selección: la selección se repite en bucle hasta pulsar Stop.': "Sans sélection : le loop du sample se répète comme sur le sampler. Avec une sélection : la sélection tourne en boucle jusqu'à Stop.",
     '⚠ keygroups solapados en {0}': '⚠ keygroups superposés sur {0}',
     'Frases / loops: una nota por sample a su tono original (desde C3)': 'Phrases / boucles : une note par sample à sa hauteur d\'origine (à partir de C3)',
     '⊙ Tono original': '⊙ Hauteur d\'origine',
@@ -1353,6 +1366,7 @@ _EXACT_FR = {
 }
 
 _PHRASES_FR = [
+    ('Selección {0}–{1} s ({2} s)', 'Sélection {0}–{1} s ({2} s)'),
     ("{0}: unidad sin disco (nada que mostrar).", "{0} : lecteur sans disque (rien à afficher)."),
     ("{0}: (sin disco)", "{0} : (pas de disque)"),
     ("'{0}' se queda en la memoria del Akai: escúchalo en la pestaña SAMPLER.", "« {0} » reste dans la mémoire de l\'Akai : écoutez-le dans l\'onglet SAMPLER."),
@@ -2337,7 +2351,7 @@ def usb_repair_windows():
 #  AUTORIA / AYUDA
 # ---------------------------------------------------------------------
 APP_VERSION = "v27"
-APP_BUILD = "1.27.6"   # lo actualiza build.py en cada compilacion del instalador
+APP_BUILD = "1.27.7"   # lo actualiza build.py en cada compilacion del instalador
 APP_AUTHOR = "Guspan"
 APP_STUDIO = "Habitaculo Perfecto Studios"
 APP_CONTACT = "Gustavo@com-3.es"
@@ -4154,16 +4168,19 @@ def run_playhead(app, cv, rate, f0, f1, frame_to_x, color="#ffffff", loop=None):
     if loop:
         f0, ls, le_x, total = loop
 
+    items = {}
+
     def tick():
         try:
             if not cv.winfo_exists():
                 return
-            cv.delete("playhead")
             if getattr(app, "_play_id", 0) != pid:
+                cv.delete("playhead")
                 return
             e = (time.time() - t0) * rate
             if loop:
                 if e >= total:
+                    cv.delete("playhead")
                     return
                 f = f0 + e
                 if f >= le_x:
@@ -4171,13 +4188,22 @@ def run_playhead(app, cv, rate, f0, f1, frame_to_x, color="#ffffff", loop=None):
             else:
                 f = f0 + e
                 if f >= f1:
+                    cv.delete("playhead")
                     return
             x = frame_to_x(f)
             h = cv.winfo_height()
-            cv.create_line(x, 0, x, h, fill=color, width=2, tags="playhead")
-            cv.create_text(x + 4, h - 4, text=f"{f / rate:.2f} s", anchor="sw", fill=color,
-                           font=("Segoe UI", 8, "bold"), tags="playhead")
-            cv.after(30, tick)
+            # se mueven la linea y el texto en vez de borrarlos y crearlos (mucho mas fluido);
+            # si el canvas se ha redibujado entero, se vuelven a crear
+            if not items or not cv.find_withtag("playhead"):
+                cv.delete("playhead")
+                items["l"] = cv.create_line(x, 0, x, h, fill=color, width=2, tags="playhead")
+                items["t"] = cv.create_text(x + 4, h - 4, text="", anchor="sw", fill=color,
+                                            font=("Segoe UI", 8, "bold"), tags="playhead")
+            cv.coords(items["l"], x, 0, x, h)
+            cv.coords(items["t"], x + 4, h - 4)
+            cv.itemconfigure(items["t"], text=f"{f / rate:.2f} s")
+            cv.tag_raise("playhead")
+            cv.after(15, tick)
         except tk.TclError:
             pass
     tick()
@@ -4353,13 +4379,33 @@ class FileInspector(tk.Toplevel):
         self.cv = tk.Canvas(self, bg="#0d1117", highlightthickness=0)
         self.cv.pack(fill=tk.BOTH, expand=True, padx=12, pady=(4, 4))
         self.cv.bind("<Configure>", lambda e: self._draw_wave())
+        self.wsel = None    # seleccion (inicio, fin) en frames
         if self.on_play:
-            self.cv.bind("<Button-1>", self._on_wave_click)
+            self.cv.bind("<ButtonPress-1>", self._sel_press)
+            self.cv.bind("<B1-Motion>", self._sel_drag)
+            self.cv.bind("<ButtonRelease-1>", self._sel_release)
+            self.bind("<Escape>", lambda e: self._sel_clear())
+            self.bind("<space>", lambda e: self.play_sel(self.v_sel_loop.get()) if self.wsel else self.play_from_start())
             self.cv.configure(cursor="hand2")
             foot = tk.Frame(self, bg="#181c24")
             foot.pack(fill=tk.X, padx=14, pady=(0, 8))
-            tk.Label(foot, text="Clic en la forma de onda: reproducir desde ese punto", fg="#8b949e", bg="#181c24",
-                     font=("Segoe UI", 8)).pack(side=tk.LEFT)
+            tk.Label(foot, text="Clic: reproducir desde ese punto  ·  Arrastrar: seleccionar un trozo",
+                     fg="#8b949e", bg="#181c24", font=("Segoe UI", 8)).pack(side=tk.LEFT)
+            sf = tk.Frame(self, bg="#181c24")   # fila propia: no tapa la casilla del loop
+            sf.pack(fill=tk.X, padx=14, pady=(0, 6), after=foot)
+            self.lbl_sel = tk.Label(sf, text="", fg="#d29922", bg="#181c24", font=("Segoe UI", 9, "bold"))
+            self.lbl_sel.pack(side=tk.LEFT, padx=(0, 6))
+            self.btn_sel_once = tk.Button(sf, text="▶ Una vez", command=lambda: self.play_sel(False),
+                                          bg="#2b3242", fg="white", relief=tk.FLAT, padx=8, state=tk.DISABLED,
+                                          font=("Segoe UI", 9))
+            self.btn_sel_once.pack(side=tk.LEFT, padx=(0, 4))
+            self.btn_sel_loop = tk.Button(sf, text="🔁 En bucle", command=lambda: self.play_sel(True),
+                                          bg="#2b3242", fg="white", relief=tk.FLAT, padx=8, state=tk.DISABLED,
+                                          font=("Segoe UI", 9))
+            self.btn_sel_loop.pack(side=tk.LEFT)
+            self.v_sel_loop = tk.BooleanVar(value=False)
+            Tooltip(self.btn_sel_once, "Reproduce la selección una vez (Espacio)")
+            Tooltip(self.btn_sel_loop, "Repite la selección hasta pulsar Stop (Esc quita la selección)")
             if loops:
                 self.v_loop = tk.BooleanVar(value=self.app.loop_play)
                 tk.Checkbutton(foot, text="🔁 Reproducir con loop (como el sampler)", variable=self.v_loop,
@@ -4369,6 +4415,75 @@ class FileInspector(tk.Toplevel):
 
     def _fx(self, frame):
         return frame * max(50, self.cv.winfo_width()) / max(1, self.info["frames"])
+
+    # --- seleccion en la forma de onda
+    def _x_to_frame(self, x):
+        return int(max(0, min(1, x / max(1, self.cv.winfo_width()))) * self.info["frames"])
+
+    def _sel_press(self, e):
+        self._press_x = e.x
+        self._dragging = False
+
+    def _sel_drag(self, e):
+        if abs(e.x - getattr(self, "_press_x", e.x)) < 5 and not self._dragging:
+            return
+        self._dragging = True
+        a, b = sorted((self._x_to_frame(self._press_x), self._x_to_frame(e.x)))
+        self.wsel = (a, b) if b - a > 16 else None
+        self._draw_sel()
+
+    def _sel_release(self, e):
+        if getattr(self, "_dragging", False):
+            self._dragging = False
+            self._draw_sel()
+            return
+        self._sel_clear()
+        self._on_wave_click(e)
+
+    def _sel_clear(self):
+        self.wsel = None
+        self._draw_sel()
+
+    def _draw_sel(self):
+        if not hasattr(self, "cv"):
+            return
+        self.cv.delete("wsel")
+        has = bool(self.wsel)
+        if hasattr(self, "btn_sel_once"):
+            st = tk.NORMAL if has else tk.DISABLED
+            self.btn_sel_once.config(state=st)
+            self.btn_sel_loop.config(state=st)
+            if has:
+                r = self.info["rate"]
+                a, b = self.wsel
+                self.lbl_sel.config(text=f"Selección {a / r:.2f}–{b / r:.2f} s ({(b - a) / r:.2f} s)")
+            else:
+                self.lbl_sel.config(text="")
+        if not has:
+            return
+        x0, x1 = self._fx(self.wsel[0]), self._fx(self.wsel[1])
+        h = self.cv.winfo_height()
+        self.cv.create_rectangle(x0, 0, x1, h, fill="#d29922", stipple="gray25", outline="#d29922", tags="wsel")
+        self.cv.tag_raise("playhead")
+
+    def play_sel(self, loop=False):
+        """Reproduce la seleccion una vez o en bucle (hasta 3 min o Stop), con su cabezal."""
+        if not self.wsel:
+            return
+        info = self.info
+        a, b = self.wsel
+        before = getattr(self.app, "_play_id", 0)
+        label = f"{self.name} [{a / info['rate']:.2f}–{b / info['rate']:.2f} s]"
+        loop_info = None
+        if loop:
+            r = wav_loop_render(self.data, dict(info, loops=[(a, b - 1)]), start=a, seconds=180)
+            if r:
+                self.app._play_preview_bytes(label + " 🔁", r[0], src="", loop=False)
+                loop_info = r[1]
+        if loop_info is None:
+            self.app._play_preview_bytes(label, chop_build_wav(self.data, info, a, b, 0), src="", loop=False)
+        if getattr(self.app, "_play_id", 0) != before:
+            run_playhead(self.app, self.cv, info["rate"], a, b, self._fx, loop=loop_info)
 
     def _note_on(self, n, vel=127):
         """Toca el WAV en la nota pulsada, transportado desde su nota raiz (como el sampler)."""
@@ -4436,6 +4551,8 @@ class FileInspector(tk.Toplevel):
             if lanes > 1:
                 cv.create_text(6, lane_h * li + 4, text="L" if li == 0 else "R", anchor="nw", fill="#8b949e",
                                font=("Segoe UI", 8, "bold"))
+        if getattr(self, "wsel", None):
+            self._draw_sel()
 
     # --------------------------------------------------------------- AKP
     def _show_akp(self):
@@ -5774,9 +5891,12 @@ class AudioEditor(tk.Toplevel):
         tk.Frame(tb, bg=BAR, width=12).pack(side=tk.LEFT)
         btn("⟲ Sel.→Loop", self.loop_from_sel, tip="Convertir la selección en el loop del sample (Ctrl+L)")
         self.v_loop_play = tk.BooleanVar(value=self.app.loop_play)
-        tk.Checkbutton(tb, text="🔁 Reproducir loop", variable=self.v_loop_play, bg=BAR, fg="#e6edf3",
-                       selectcolor="#0d1117", activebackground=BAR, activeforeground="#e6edf3",
-                       font=("Segoe UI", 9)).pack(side=tk.LEFT, padx=8)
+        cb_lp = tk.Checkbutton(tb, text="🔁 Reproducir loop", variable=self.v_loop_play, bg=BAR, fg="#e6edf3",
+                               selectcolor="#0d1117", activebackground=BAR, activeforeground="#e6edf3",
+                               font=("Segoe UI", 9))
+        cb_lp.pack(side=tk.LEFT, padx=8)
+        Tooltip(cb_lp, "Sin selección: el loop del sample se repite como en el sampler. "
+                       "Con una selección: la selección se repite en bucle hasta pulsar Stop.")
         tk.Button(tb, text="💾 Guardar", command=self.save, bg="#238636", fg="white", relief=tk.FLAT, padx=12,
                   pady=3, font=("Segoe UI", 9, "bold")).pack(side=tk.RIGHT, padx=8, pady=6)
         tk.Button(tb, text="✂ CHOP", command=self.to_chop, bg="#a371f7", fg="white", relief=tk.FLAT, padx=8,
@@ -6257,7 +6377,10 @@ class AudioEditor(tk.Toplevel):
         """Toca el audio actual en la nota pulsada (desde la nota raiz elegida)."""
         a, b = self.sel if self.sel else (0, self.frames)
         root = self.root_note if self.root_note is not None else 60
-        lp = self.loop if (not self.sel and self.v_loop_play.get()) else None
+        if self.v_loop_play.get():
+            lp = (0, b - a) if self.sel else self.loop
+        else:
+            lp = None
         key = ("ed", id(self), self._edit_stamp(), a, b, root, lp)
         wav = self.app.note_player.wav_at(key, [c[a:b] for c in self.chans], self.rate, root, n, vel, loop=lp)
         self.app.note_player.play(self.name, wav, n, head=(self.cv, self._fx_, a, root))
@@ -6370,7 +6493,14 @@ class AudioEditor(tk.Toplevel):
         a, b = self.sel if self.sel else (self.cursor if self.cursor < self.frames - 10 else 0, self.frames)
         before = getattr(self.app, "_play_id", 0)
         loop_info = None
-        if not self.sel and self.loop and self.v_loop_play.get() and a < self.loop[1]:
+        if self.sel and self.v_loop_play.get() and b - a >= 16:
+            # seleccion en bucle: se repite la seleccion (hasta 3 min o pulsar Stop)
+            full = _channels_to_wav(self.chans, self.rate, 16, 1, loop=(a, b - 1))
+            r = wav_loop_render(full, start=a, seconds=180)
+            if r:
+                self.app._play_preview_bytes(f"{self.name} 🔁 sel.", r[0], src="", loop=False)
+                loop_info = r[1]
+        elif not self.sel and self.loop and self.v_loop_play.get() and a < self.loop[1]:
             full = _channels_to_wav(self.chans, self.rate, 16, 1, loop=self.loop)
             r = wav_loop_render(full, start=a)
             if r:
@@ -6697,7 +6827,7 @@ class NotePlayer:
         self.cache = {}
         self.current = None
 
-    def wav_at(self, key, data_or_chans, rate, root, note, vel=127, loop=None, max_s=8.0):
+    def wav_at(self, key, data_or_chans, rate, root, note, vel=127, loop=None, max_s=None):
         ck = (key, note, vel // 16)
         if ck in self.cache:
             return self.cache[ck]
@@ -6715,6 +6845,8 @@ class NotePlayer:
         semis = max(-36, min(36, note - (root if root is not None else 60)))
         ratio = 2 ** (semis / 12)
         g = 0.25 + 0.75 * (vel / 127)
+        if max_s is None:   # a su tono suena entero; transportado se limita para responder rapido
+            max_s = ZoneRenderer.MAX_S_FIXED if ratio == 1 else ZoneRenderer.MAX_S_SHIFT
         lim = int(rate * max_s * ratio)
         if ratio == 1 and g == 1:
             out = [c[:lim] for c in chans]

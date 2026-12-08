@@ -1,5 +1,11 @@
 # Cambios de S5000 Manager
 
+## 1.27.7 — 2026-12-08
+- Línea de reproducción más fluida (se actualiza cada 15 ms y se mueve en vez de redibujarse)
+- Inspector: arrastrando sobre la onda se selecciona un trozo, que se puede reproducir una vez o en bucle (Espacio / Esc)
+- Editor: con una selección y «Reproducir loop» marcado, la selección se repite en bucle
+- El teclado del Inspector y del Editor ya no corta los samples largos a los 8 s
+
 ## 1.27.6 — 2026-12-08
 - Escuchar WAV/AKP del disco ya no prueba la descarga directa, que dejaba el S5000 con «USB Write Timeout.» en pantalla; va siempre por la RAM
 - El Explorador Akai también avisa antes de transferir un sample grande (transferir / dejarlo en el sampler / cancelar)
